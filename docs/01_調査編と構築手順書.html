@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIエージェント構築 調査編＋構築手順書 — Claude Agent SDK で業務自動化エージェントを作る</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg:#1b1d21; --bg:#ffffff; --muted:#5c6470; --line:#dfe3e8;
+    --accent:#1f5f9c; --accent2:#0d7a5f; --head:#f2f5f8; --code-bg:#f6f8fa;
+    --warn-bg:#fff8e6; --warn-line:#e0a83a; --ok-bg:#eefaf4; --ok-line:#3aa87a;
+    --ng-bg:#fdeeee; --ng-line:#c0504d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg:#e6e8eb; --bg:#16181c; --muted:#9aa4b2; --line:#2e333b;
+      --accent:#7fb2e5; --accent2:#5fc7a4; --head:#1f232a; --code-bg:#1c1f25;
+      --warn-bg:#2b2410; --warn-line:#b08a2e; --ok-bg:#12251e; --ok-line:#3aa87a;
+      --ng-bg:#2a1616; --ng-line:#c0504d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:0 16px 96px; background:var(--bg); color:var(--fg);
+         font-family:"Segoe UI","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif; line-height:1.85; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  header.title { padding:48px 0 24px; border-bottom:4px solid var(--accent); margin-bottom:8px; }
+  header.title h1 { font-size:1.75rem; margin:0 0 .4em; line-height:1.4; }
+  header.title .sub { color:var(--muted); font-size:.95rem; }
+  h2 { font-size:1.35rem; margin:2.6em 0 .8em; padding:.45em .7em; background:var(--head);
+       border-left:6px solid var(--accent); border-radius:0 4px 4px 0; }
+  h3 { font-size:1.1rem; color:var(--accent); margin:2em 0 .6em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+  h4 { font-size:1rem; margin:1.6em 0 .5em; }
+  p { margin:.8em 0; }
+  table { border-collapse:collapse; width:100%; margin:1.2em 0; font-size:.92rem; }
+  th, td { border:1px solid var(--line); padding:.55em .7em; text-align:left; vertical-align:top; }
+  th { background:var(--head); font-weight:600; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; font-size:.9em;
+         font-family:"Cascadia Mono",Consolas,"Courier New",monospace; }
+  pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+        padding:14px 16px; overflow-x:auto; font-size:.86rem; line-height:1.6;
+        font-family:"Cascadia Mono",Consolas,"Courier New",monospace; }
+  pre code { background:none; padding:0; font-size:1em; }
+  a { color:var(--accent); }
+  .note, .warn, .ok, .ng { border-radius:6px; padding:12px 16px; margin:1.2em 0; border-left:5px solid; }
+  .note { background:var(--head); border-color:var(--accent); }
+  .warn { background:var(--warn-bg); border-color:var(--warn-line); }
+  .ok   { background:var(--ok-bg); border-color:var(--ok-line); }
+  .ng   { background:var(--ng-bg); border-color:var(--ng-line); }
+  .note b, .warn b, .ok b, .ng b { display:block; margin-bottom:.3em; }
+  nav.toc { background:var(--head); border:1px solid var(--line); border-radius:8px; padding:20px 26px; margin:28px 0 40px; }
+  nav.toc h2 { background:none; border:none; padding:0; margin:0 0 .6em; font-size:1.1rem; }
+  nav.toc ol { margin:0; padding-left:1.4em; }
+  nav.toc > ol > li { margin:.35em 0; font-weight:600; }
+  nav.toc ol ol { padding-left:1.2em; }
+  nav.toc ol ol li { font-weight:400; font-size:.92rem; margin:.15em 0; }
+  .meta-badge { display:inline-block; background:var(--accent); color:#fff; font-size:.72rem;
+                padding:.15em .6em; border-radius:10px; margin-right:.5em; vertical-align:.12em; }
+  .badge-fact { background:var(--accent2); }
+  .badge-guess { background:var(--warn-line); }
+  .num { text-align:right; font-variant-numeric: tabular-nums; }
+  footer { margin-top:60px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+  ul, ol { padding-left:1.5em; }
+  li { margin:.3em 0; }
+  .filelist { font-size:.9rem; }
+  .filelist code { white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="title">
+  <h1>AIエージェント構築 調査編＋構築手順書<br>— Claude Agent SDK で業務自動化エージェントを作る</h1>
+  <div class="sub">
+    作成日: 2026-09-17 ／ 対象: TypeScript (Node.js) ／ 成果物: <code>C:\Users\HideoA\Desktop\Calude\ai-agent-lab</code><br>
+    本書に載せた実行ログ・所要時間・コストは、すべてこのPC (Windows 11 Pro / Node v24.18.0) での実測値です。
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>目次</h2>
+  <ol>
+    <li><a href="#ch1">2026年のAIエージェント構築 — 現在地の調査</a>
+      <ol>
+        <li><a href="#ch1-1">主要フレームワークの位置づけ</a></li>
+        <li><a href="#ch1-2">MCP の現状</a></li>
+        <li><a href="#ch1-3">設計原則として定着したもの</a></li>
+        <li><a href="#ch1-4">本プロジェクトの選定と理由</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch2">つくったもの</a></li>
+    <li><a href="#ch3">環境構築手順</a>
+      <ol>
+        <li><a href="#ch3-1">前提環境の確認</a></li>
+        <li><a href="#ch3-2">プロジェクト作成と依存関係</a></li>
+        <li><a href="#ch3-3">認証</a></li>
+        <li><a href="#ch3-4">サンプルデータ生成と環境診断</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch4">4段階の構築手順</a>
+      <ol>
+        <li><a href="#ch4-1">ステップ1: 最小のエージェント</a></li>
+        <li><a href="#ch4-2">ステップ2: 自作ツールを与える</a></li>
+        <li><a href="#ch4-3">ステップ3: ガードレールを付ける</a></li>
+        <li><a href="#ch4-4">ステップ4: サブエージェントに分業させる</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch5">実機実行の記録（実測値）</a></li>
+    <li><a href="#ch6">はまりどころ 10件（実際に踏んだもの）</a></li>
+    <li><a href="#ch7">検証の作り方 — 何をテストで担保したか</a></li>
+    <li><a href="#ch8">業務に持っていくときの注意</a></li>
+    <li><a href="#ch9">確認していないこと</a></li>
+    <li><a href="#ch10">出典</a></li>
+  </ol>
+</nav>
+
+<!-- ==================================================================== -->
+<h2 id="ch1">1. 2026年のAIエージェント構築 — 現在地の調査</h2>
+
+<h3 id="ch1-1">1-1. 主要フレームワークの位置づけ</h3>
+
+<p>2026年9月時点で、エージェント構築の選択肢は大きく次のように整理されます。フレームワーク間の「できること」の差は 2026年4月の OpenAI Agents SDK の更新（サンドボックス・永続実行・サブエージェントの追加）でかなり埋まり、現在の選択軸は<strong>「エージェントループを誰が持つか」</strong>に移っています。</p>
+
+<table>
+  <thead><tr><th>選択肢</th><th>ループの所有者</th><th>特徴</th><th>向く用途</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Claude Agent SDK</strong><br><code>@anthropic-ai/claude-agent-sdk</code></td>
+      <td>SDK（Anthropic）</td>
+      <td>Claude Code と同じハーネスをライブラリ化したもの。ファイル読み書き・シェル実行・検索などの組み込みツール、フック、サブエージェント、権限制御、セッションが最初から入っている</td>
+      <td>OSやファイルに触るエージェント。実装量が最も少ない</td>
+    </tr>
+    <tr>
+      <td><strong>LangGraph</strong></td>
+      <td>自分</td>
+      <td>ノードとエッジでグラフを組む低レベルの実行基盤。状態スキーマも遷移も自分で書く。モデル提供元を問わない（OpenAI / Anthropic / Gemini / Ollama）</td>
+      <td>承認・中断・再開が何度も入る長時間ワークフロー。制御を握りたい場合</td>
+    </tr>
+    <tr>
+      <td><strong>OpenAI Agents SDK</strong></td>
+      <td>SDK（OpenAI）</td>
+      <td>エージェント間の「ハンドオフ」でタスクを委譲するモデル。型付きセッションと MCP 対応</td>
+      <td>軽量な委譲チェーン</td>
+    </tr>
+    <tr>
+      <td><strong>Claude API + Tool Runner</strong><br><code>@anthropic-ai/sdk</code></td>
+      <td>SDK（薄い）</td>
+      <td>組み込みツールは無く、自分で定義したツールだけをループさせる。ホスティングは自前</td>
+      <td>ファイルシステムに触らない、ツールを完全に自分で決めたいエージェント</td>
+    </tr>
+    <tr>
+      <td><strong>Managed Agents</strong>（Anthropic）</td>
+      <td>Anthropic（ホスティングも）</td>
+      <td>エージェント設定をサーバ側に永続化し、セッションごとにコンテナを立てる。スケジュール実行あり</td>
+      <td>長時間・非同期・定期実行。サンドボックスを自前で持ちたくない場合</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <b>混同しやすい2つ</b>
+  <strong>Tool Runner</strong>（<code>client.beta.messages.tool_runner</code>）と <strong>Claude Agent SDK</strong> は別物です。
+  前者は通常の Anthropic SDK の一機能で、<em>自分で定義したツールだけ</em>をループさせる薄いヘルパー。
+  後者は Claude Code そのものをライブラリ化したもので、組み込みツール・コンテキスト管理・フック・権限・セッションを含みます。
+  どちらも「ハーネスのみ」で、デプロイは自分持ちです。ホスティングまで任せるのが Managed Agents です。
+</div>
+
+<h3 id="ch1-2">1-2. MCP の現状</h3>
+
+<p>MCP (Model Context Protocol) は 2025年12月に Linux Foundation の Agentic AI Foundation へ寄贈されました。最新仕様は <strong>2026-07-28</strong> 版で、この版からプロトコルは完全にステートレスになっています。TypeScript SDK は v2 系がこの仕様に対応し、v1.x は v2 リリースから最低6か月のあいだバグ修正とセキュリティ更新が継続されます。</p>
+
+<p>本プロジェクトでは MCP サーバを別プロセスとして立てず、Claude Agent SDK の <strong>in-process MCP サーバ</strong>（<code>createSdkMcpServer</code>）を使いました。同じ Node プロセス内の関数をそのまま MCP ツールとして Claude に見せる仕組みで、プロセス管理も通信設定も不要です。外部の MCP サーバ（GitHub、Slack、ファイルシステム等）に繋ぎたい場合は <code>mcpServers</code> に通常の MCP サーバ設定を書きます。</p>
+
+<h3 id="ch1-3">1-3. 設計原則として定着したもの</h3>
+
+<p>Anthropic のエンジニアリング記事で明示されている原則のうち、本プロジェクトで実際に効いたものを挙げます。</p>
+
+<h4>ツール設計</h4>
+<ul>
+  <li><strong>APIエンドポイントを全部ラップしない。</strong>高頻度・高価値のワークフローを狙ってツールを作る。<code>list_users</code> / <code>list_events</code> / <code>create_event</code> と分けるより <code>schedule_event</code> 1本にまとめる方が、コンテキスト消費も迷いも減る</li>
+  <li><strong>ツールの説明文はプロンプトとして書く。</strong>新しく入ったチームメンバーに説明するつもりで、いつ使うか・いつ使わないかまで書く。パラメータ名も <code>user</code> ではなく <code>user_id</code> のように曖昧さを消す</li>
+  <li><strong>戻り値は「意味のある情報」に絞る。</strong>UUID のような不透明な識別子より、人間が読める名前や 0 始まりの連番の方が精度が上がる</li>
+  <li><strong>エラーは次の一手を示す。</strong>不透明なエラーコードではなく、正しい入力形式へ誘導する具体的な文言を返す</li>
+  <li><strong>大きな戻り値にはページング・フィルタ・打ち切りを入れる。</strong>Claude Code は既定で応答を 25,000 トークンに制限している</li>
+  <li><strong>人間が「どっちのツールを使うべきか」を即答できないなら、AIにも判断できない。</strong>ツール同士の機能重複を無くす</li>
+</ul>
+
+<h4>コンテキスト設計</h4>
+<ul>
+  <li><strong>システムプロンプトの「高度」を合わせる。</strong>ロジックを直書きするほど脆く、抽象的すぎると効かない。行動を導くだけの具体性と、状況に応じて動ける柔軟性の中間を狙う</li>
+  <li><strong>コンテキストは有限な注意力の予算。</strong>トークン数 n に対して n² の関係が生じるため、長くなるほど劣化する（context rot）</li>
+  <li><strong>サブエージェントで分業する。</strong>読み込みの多い作業を子に切り出し、親は要約だけ受け取る</li>
+  <li><strong>必要になった時点で取りに行く（just-in-time）。</strong>全部を先に読み込まず、軽い識別子とツールで実行時に取得する</li>
+</ul>
+
+<h4>ガードレール（Human-in-the-Loop）</h4>
+<p>2026年の実務での定着形は、<strong>リスクに応じた3段階</strong>です。全操作に承認を求めるのはエージェントの価値を殺すアンチパターンとされています。</p>
+<ol>
+  <li><strong>読み取り専用</strong> … 自由に実行させる</li>
+  <li><strong>状態を変えるが可逆</strong> … 非同期承認、または事後確認</li>
+  <li><strong>不可逆・高コスト</strong> … 実行前に完全停止して承認を取る</li>
+</ol>
+<p>人間の関与レベルも <em>in-the-loop</em>（承認してから実行）/ <em>on-the-loop</em>（監視して例外時に介入）/ <em>out-of-the-loop</em>（全自動）の3段で整理されます。</p>
+
+<h3 id="ch1-4">1-4. 本プロジェクトの選定と理由</h3>
+
+<table>
+  <thead><tr><th>項目</th><th>選定</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td>フレームワーク</td><td>Claude Agent SDK v0.3.273</td><td>ファイルを扱う業務自動化が題材のため、組み込みのファイル系ツールと権限・フック機構が最初からある方が学習範囲を「エージェント設計」に集中できる</td></tr>
+    <tr><td>言語</td><td>TypeScript / Node.js 24</td><td>Agent SDK・MCP SDK ともに第一言語。環境構築が最短</td></tr>
+    <tr><td>認証</td><td>claude CLI のログイン認証</td><td>APIキー発行不要で既存のサブスク枠を使える。※業務配布時は要変更（<a href="#ch8">8章</a>）</td></tr>
+    <tr><td>モデル</td><td>親 <code>claude-sonnet-5</code> / 子 <code>claude-haiku-4-5</code></td><td>定型集計は安いモデルで足り、判断が要る親だけ上げる構成を実地で試すため</td></tr>
+    <tr><td>表データ処理</td><td>自前実装 + exceljs</td><td>CSVパース・文字コード判定・集計を自分で書くことが、この学習の中心。「LLMに計算させない」設計を体で理解するため</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================================================================== -->
+<h2 id="ch2">2. つくったもの</h2>
+
+<p>CSV / Excel を読んで集計し、レポートを書き出す業務自動化エージェントです。段階的に機能を足していく4本の実装と、それらを1本にまとめた完成版CLIで構成しています。</p>
+
+<table>
+  <thead><tr><th>段階</th><th>ファイル</th><th>コマンド</th><th>足したもの</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>src/step1-minimal.ts</code></td><td><code>npm run step1</code></td><td><code>query()</code> だけ。組み込みツール(Read/Glob/Grep)で調査</td></tr>
+    <tr><td>2</td><td><code>src/step2-tools.ts</code></td><td><code>npm run step2</code></td><td>自作ツール5本（in-process MCP サーバ）</td></tr>
+    <tr><td>3</td><td><code>src/step3-guardrails.ts</code></td><td><code>npm run step3</code></td><td>フック（監査・強制検査）＋承認ゲート</td></tr>
+    <tr><td>4</td><td><code>src/step4-subagents.ts</code></td><td><code>npm run step4</code></td><td>サブエージェントによる分業</td></tr>
+    <tr><td>完成</td><td><code>src/cli.ts</code></td><td><code>npm run agent -- "指示"</code></td><td>任意の指示を受け取るCLI</td></tr>
+  </tbody>
+</table>
+
+<p class="filelist">構成（TypeScript 19ファイル・3,276行）:</p>
+<pre><code>ai-agent-lab/
+├── src/
+│   ├── config.ts                 設定を1か所に集約                    44行
+│   ├── lib/
+│   │   ├── workspace.ts          パス検証（サンドボックス境界）       110行
+│   │   ├── table.ts              CSV/Excel読み込みと決定論的な集計     448行
+│   │   ├── render.ts             Markdown/HTMLレポート生成            185行
+│   │   ├── audit.ts              監査ログ (JSON Lines)                 72行
+│   │   └── stream-view.ts        実行過程のターミナル表示             170行
+│   ├── tools/office-tools.ts     自作ツール5本                        463行
+│   ├── guardrails/
+│   │   ├── hooks.ts              PreToolUse / PostToolUse フック      123行
+│   │   └── approval.ts           canUseTool による承認ゲート          157行
+│   ├── step1〜step4.ts           段階別の実装
+│   └── cli.ts                    完成版CLI                            147行
+├── scripts/
+│   ├── make-sample-data.ts       ダミー業務データ生成（固定シード）   204行
+│   └── doctor.ts                 環境診断                             146行
+├── tests/                        テスト76件（LLM不要で全て実行可）
+└── workspace/                    エージェントの作業領域</code></pre>
+
+<h3>自作ツール5本</h3>
+<table>
+  <thead><tr><th>ツール名</th><th>Claude から見える名前</th><th>副作用</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td><code>list_files</code></td><td><code>mcp__office__list_files</code></td><td>なし</td><td>作業フォルダの一覧。最初に呼ばせる</td></tr>
+    <tr><td><code>read_table</code></td><td><code>mcp__office__read_table</code></td><td>なし</td><td>CSV/Excelの列名と先頭数行。文字コード自動判定</td></tr>
+    <tr><td><code>aggregate_table</code></td><td><code>mcp__office__aggregate_table</code></td><td>なし</td><td>グループ別の件数・合計・平均。<strong>計算はここだけで行う</strong></td></tr>
+    <tr><td><code>write_report</code></td><td><code>mcp__office__write_report</code></td><td>書き込み</td><td>MarkdownとHTMLを同時出力</td></tr>
+    <tr><td><code>move_file</code></td><td><code>mcp__office__move_file</code></td><td>破壊的</td><td>作業フォルダ内での移動・改名</td></tr>
+  </tbody>
+</table>
+
+<h3>サンプルデータにわざと混ぜた「面倒さ」</h3>
+<p><code>npm run setup:data</code> が固定シードで生成します。実務で必ず遭遇する罠を再現しています。</p>
+<ul>
+  <li><code>請求明細_2026-07.csv</code> … UTF-8（BOM付き）、60件</li>
+  <li><code>請求明細_2026-08.csv</code> … <strong>Shift_JIS</strong>、金額が <code>3,030,000</code> のカンマ区切り、72件</li>
+  <li>備考欄にカンマと改行を含む値（<code>split(",")</code> では列がずれる）</li>
+  <li><code>入金実績_2026-08.xlsx</code> … 数式セル入り（値ではなく式 <code>=D2-E2</code> が格納されている）</li>
+  <li><code>未整理/</code> に散らかったファイル</li>
+</ul>
+<div class="ok">
+  <b>答え合わせができる</b>
+  生成時に正解値が表示されます。2026年8月: 請求合計 <strong>228,250,000円 / 72件</strong>、
+  未入金（入金済以外）<strong>35,772,000円 / 11件</strong>。
+  エージェントの出した数字をこれと突き合わせれば、電卓を叩かずに検証できます。
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="ch3">3. 環境構築手順</h2>
+
+<h3 id="ch3-1">3-1. 前提環境の確認</h3>
+<p>このPCでの実測値です。</p>
+<pre><code>node -v      # v24.18.0   （Agent SDK の要件は 18 以上）
+npm -v       # 11.16.0
+git --version # 2.55.0.windows.5</code></pre>
+<p>Claude Code CLI が入っていない場合:</p>
+<pre><code>npm i -g @anthropic-ai/claude-code</code></pre>
+
+<h3 id="ch3-2">3-2. プロジェクト作成と依存関係</h3>
+<pre><code>mkdir ai-agent-lab
+cd ai-agent-lab
+npm init -y
+npm install @anthropic-ai/claude-agent-sdk @anthropic-ai/sdk @modelcontextprotocol/sdk exceljs zod
+npm install -D typescript tsx vitest @types/node iconv-lite</code></pre>
+
+<p>実際に導入されたバージョン（2026-09-17時点の最新）:</p>
+<table>
+  <thead><tr><th>パッケージ</th><th>バージョン</th><th>役割</th></tr></thead>
+  <tbody>
+    <tr><td><code>@anthropic-ai/claude-agent-sdk</code></td><td>0.3.273</td><td>エージェント本体</td></tr>
+    <tr><td><code>@anthropic-ai/sdk</code></td><td>0.126.0</td><td>SDK の peer 依存</td></tr>
+    <tr><td><code>@modelcontextprotocol/sdk</code></td><td>1.29.x</td><td>SDK の peer 依存</td></tr>
+    <tr><td><code>zod</code></td><td>4.6.5</td><td>ツールの入力スキーマ（peer 要件は ^4.0.0）</td></tr>
+    <tr><td><code>exceljs</code></td><td>4.4.0</td><td>.xlsx の読み書き</td></tr>
+    <tr><td><code>typescript</code> / <code>tsx</code> / <code>vitest</code></td><td>7.0.2 / 4.23.13 / 5.0.1</td><td>型検査・実行・テスト</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <b>ここで1回失敗した（実際のエラー）</b>
+  <code>@anthropic-ai/sdk</code> のバージョンを勘で <code>^0.74.0</code> と書いたところ、
+  <code>npm error ERESOLVE ... peer @anthropic-ai/sdk@"&gt;=0.93.0" from @anthropic-ai/claude-agent-sdk@0.3.273</code>
+  で <code>npm install</code> が失敗しました。
+  <code>--legacy-peer-deps</code> で押し通さず、<code>npm view @anthropic-ai/claude-agent-sdk peerDependencies</code> で
+  要件を確認してから正しいバージョンを指定するのが正解です。
+  peer 依存の不整合は、実行時に型の合わない別バージョンが読み込まれる原因になります。
+</div>
+
+<p><code>tsconfig.json</code> の要点:</p>
+<pre><code>{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",   // ESM。import は .js 拡張子付きで書く
+    "strict": true,
+    "noUncheckedIndexedAccess": true, // 配列アクセスが undefined を含む型になる
+    "noEmit": true
+  }
+}</code></pre>
+<p><code>package.json</code> に <code>"type": "module"</code> を入れて ESM にします。</p>
+
+<h3 id="ch3-3">3-3. 認証</h3>
+
+<p>Claude Agent SDK は内部で <code>claude</code> CLI を起動します。認証は次の2択です。</p>
+
+<table>
+  <thead><tr><th>方式</th><th>設定</th><th>課金</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td>claude CLI のログイン認証</td><td>ターミナルで <code>claude</code> → <code>/login</code> → ブラウザ承認</td><td>既存のサブスク枠を消費</td><td>自分のマシンでの開発・学習</td></tr>
+    <tr><td>APIキー</td><td>環境変数 <code>ANTHROPIC_API_KEY</code></td><td>従量課金</td><td>配布・本番運用</td></tr>
+  </tbody>
+</table>
+
+<div class="ng">
+  <b>実際にはまった点</b>
+  Claude Code <strong>デスクトップアプリにログイン済みでも、ターミナルの <code>claude</code> CLI は未ログイン</strong>です。
+  資格情報の持ち方が別で、<code>~/.claude/.credentials.json</code> というファイルが存在していても
+  <code>claude -p "..."</code> は <code>Not logged in · Please run /login</code> を返します。
+  SDK からモデルを呼ぶには、ターミナルで改めて <code>/login</code> が必要です。
+</div>
+
+<pre><code># 別のターミナル（PowerShell / Windows Terminal）で実行
+claude
+# 起動したら /login と入力 → ブラウザで承認 → /exit</code></pre>
+
+<h3 id="ch3-4">3-4. サンプルデータ生成と環境診断</h3>
+
+<pre><code>npm run setup:data   # ダミー業務データを workspace/ に生成（正解値も表示）
+npm run doctor       # 環境診断
+npm test             # テスト76件（LLM不要）</code></pre>
+
+<p><code>npm run doctor</code> の実際の出力:</p>
+<pre><code>=== ai-agent-lab 環境診断 ===
+OS      : Windows_NT 10.0.26300
+モデル  : claude-sonnet-5
+
+[ OK ] Node.js              v24.18.0
+[ OK ] Claude Agent SDK     v0.3.273
+[ OK ] claude CLI           2.1.201 (Claude Code)
+[ OK ] 認証                 claude CLI のログイン認証で疎通しました
+[ OK ] 作業フォルダ         ...\workspace (受信データ 4件)
+[ OK ] Shift_JIS デコード   TextDecoder('shift_jis') が利用可能
+
+問題は見つかりませんでした。npm run step1 から始めてください。</code></pre>
+
+<div class="note">
+  <b>診断スクリプトを作る価値</b>
+  認証の失敗は、エラーメッセージからは原因が分かりにくい種類の障害です。
+  <code>doctor.ts</code> は資格情報ファイルの有無ではなく<strong>実際に1回モデルを呼んで</strong>判定します。
+  ファイルの存在だけを見ると「あるのに動かない」状態を見逃します（上のはまりどころがまさにそれ）。
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="ch4">4. 4段階の構築手順</h2>
+
+<h3 id="ch4-1">4-1. ステップ1: 最小のエージェント</h3>
+
+<p>自作ツールを1つも書かず、組み込みツールだけで「調べて報告する」エージェントを作ります。</p>
+
+<pre><code>import { query } from "@anthropic-ai/claude-agent-sdk";
+
+const stream = query({
+  prompt: "作業フォルダの中身を調べて報告してください",
+  options: {
+    model: "claude-sonnet-5",
+    cwd: WORKSPACE_ROOT,                       // 組み込みツールの基準ディレクトリ
+
+    systemPrompt: {
+      type: "preset", preset: "claude_code",   // Claude Code の既定プロンプトに
+      append: "あなたは業務ファイルを調べるアシスタントです。…",  // 追記する
+    },
+
+    allowedTools: ["Read", "Glob", "Grep"],    // 自動承認するツール
+    disallowedTools: ["Write", "Edit", "Bash", "WebSearch", "WebFetch"],
+    permissionMode: "dontAsk",                 // 承認が要るものは聞かずに拒否
+    maxTurns: 40,                              // 暴走の保険
+    settingSources: [],                        // 外部の設定ファイルを読まない
+  },
+});
+
+for await (const message of stream) { /* 表示処理 */ }</code></pre>
+
+<h4>ここで押さえること</h4>
+<ul>
+  <li><strong><code>query()</code> は「プロンプトを送る関数」ではなくエージェントループそのもの。</strong>1回呼ぶと、Claude がツールを選び、実行し、結果を見て次を決める、という往復が内部で何度も回ります。戻り値は <code>AsyncGenerator</code> で、その過程が逐次流れてきます</li>
+  <li><strong><code>allowedTools</code> は「制限」ではなく「自動承認するものの指定」。</strong>ここに書かなかったツールも Claude からは見えていて、呼ぼうとしたときに <code>permissionMode</code> の判断に回るだけです。触らせたくないものは <code>disallowedTools</code> に入れて<strong>Claudeの視界から消す</strong>のが確実です</li>
+  <li><strong><code>settingSources: []</code> を明示する。</strong>既定では <code>~/.claude/</code> やプロジェクトの <code>.claude/settings.json</code> を読み込みます。学習用に挙動を固定するには読まない指定にします。逆に、Claude Code の設定やスキルを流用したいなら <code>["project"]</code> などを指定します</li>
+</ul>
+
+<h4>実行結果（実測）</h4>
+<p>組み込みツールだけでは、この題材の壁にぶつかります。</p>
+<div class="ng">
+  <b>step1 で判明した限界</b>
+  <ul style="margin:0">
+    <li>Shift_JIS の <code>請求明細_2026-08.csv</code> が<strong>文字化け</strong>して読めない</li>
+    <li><code>入金実績_2026-08.xlsx</code> は<strong>バイナリのため開けない</strong></li>
+    <li>ツール呼び出し7回 / 45.6秒 / 概算 $0.2345</li>
+  </ul>
+  この限界が、そのまま次のステップの動機になります。
+</div>
+
+<h3 id="ch4-2">4-2. ステップ2: 自作ツールを与える</h3>
+
+<p><code>tool()</code> で関数を定義し、<code>createSdkMcpServer()</code> で束ねて <code>mcpServers</code> に渡します。</p>
+
+<pre><code>import { tool, createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+
+const aggregateTable = tool(
+  "aggregate_table",                                    // ① 名前
+  [                                                     // ② 説明（Claudeへの仕様書）
+    "CSV / Excel を読み込み、指定した列でグループ化して件数・合計・平均を計算する。",
+    "計算はこのツールの中で厳密に行われるので、金額の集計は必ずこれを使うこと。",
+    "自分で数字を足して答えを書いてはいけない。",
+  ].join(" "),
+  {                                                     // ③ 入力スキーマ（Zod）
+    file: z.string().describe("集計対象ファイル。作業フォルダからの相対パス"),
+    group_by: z.array(z.string()).optional()
+      .describe('グループ化する列名。例: ["部門"]。省略時は全体で1グループ'),
+    sum: z.array(z.string()).optional().describe('合計する数値列。例: ["請求金額"]'),
+    filters: z.array(filterSchema).optional().describe("絞り込み条件"),
+  },
+  async (args) =&gt; {                                     // ④ ハンドラ
+    const table = await readTable(resolveExistingInWorkspace(args.file));
+    const result = aggregate(table, { /* ... */ });      // 計算は純粋なTS関数
+    return { content: [{ type: "text", text: summary }], structuredContent: result };
+  },
+  { annotations: { readOnlyHint: true, destructiveHint: false } },  // ⑤ 副作用の申告
+);
+
+export const officeServer = createSdkMcpServer({
+  name: "office",                    // ← mcp__office__aggregate_table の "office"
+  version: "1.0.0",
+  tools: [listFiles, readTableTool, aggregateTable, writeReport, moveFile],
+});</code></pre>
+
+<p>step1 からの差分は、<code>query()</code> の options で実質2行です。</p>
+<pre><code>    mcpServers: { office: officeServer },        // ← 追加
+    tools: [],                                   // ← 組み込みツールを全部消す
+    allowedTools: [...ALL_OFFICE_TOOLS],         // ← 自作ツールを自動承認</code></pre>
+
+<h4>ここで押さえること</h4>
+<ul>
+  <li><strong>ツール名は <code>mcp__&lt;サーバ名&gt;__&lt;ツール名&gt;</code> になる。</strong><code>allowedTools</code> やフックの <code>matcher</code> でこの名前を指すので、サーバ名は後から気軽に変えられません</li>
+  <li><strong><code>tools: []</code> で組み込みツールを全部消せる。</strong>Claude の視界から消えるのでトークンの節約にもなり、「自作ツールだけを使うエージェント」になります</li>
+  <li><strong>計算はツール側で完結させる。</strong>LLM が決めるのは「どのファイルを、どの列でグループ化するか」だけ。実際の加算は TypeScript の純関数が行うので、結果が決定論的になり単体テストで担保できます</li>
+  <li><strong><code>readOnlyHint: true</code> は並列実行の可否に効く。</strong>副作用が無いことを申告したツールは、他の読み取り専用ツールと並行して呼ばれます。実装が実際に読み取り専用であることが前提です（注釈は宣言であって強制ではありません）</li>
+</ul>
+
+<h4>実行結果（実測）</h4>
+<div class="ok">
+  <b>step2 の結果</b>
+  Shift_JIS も Excel も正しく読め、集計値は正解値と<strong>完全一致</strong>しました。<br>
+  請求合計 <strong>228,250,000円 / 72件</strong>、未入金 <strong>35,772,000円 / 11件</strong><br>
+  ツール呼び出し5回 / 21.5秒 / 概算 $0.2573
+</div>
+
+<h3 id="ch4-3">4-3. ステップ3: ガードレールを付ける</h3>
+
+<p>「読むのは自動、書くのは承認」という運用形を作ります。理解すべきは<strong>権限の評価順</strong>です。</p>
+
+<pre><code>フック → deny ルール → ask ルール → permissionMode → allow ルール → canUseTool</code></pre>
+
+<table>
+  <thead><tr><th>段階</th><th>できること</th><th>重要な性質</th></tr></thead>
+  <tbody>
+    <tr><td>① フック</td><td>allow / deny / ask / defer、入力の書き換え</td><td><strong>必ず最初に通る。</strong>allowedTools で自動承認したツールも通る</td></tr>
+    <tr><td>② deny ルール</td><td>拒否</td><td><code>bypassPermissions</code> でも効く</td></tr>
+    <tr><td>③ ask ルール</td><td>canUseTool へ回す</td><td>settings.json 由来</td></tr>
+    <tr><td>④ permissionMode</td><td>モードごとの自動判定</td><td><code>dontAsk</code> はここで拒否確定（canUseTool は呼ばれない）</td></tr>
+    <tr><td>⑤ allow ルール</td><td>承認</td><td><code>allowedTools</code> 由来。<strong>ここで承認されると canUseTool に届かない</strong></td></tr>
+    <tr><td>⑥ canUseTool</td><td>実行時の最終判断</td><td>①〜⑤で決着しなかったものだけ</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <b>この性質が設計を決める</b>
+  <strong>例外なく全ツール呼び出しに効かせたい検査は、canUseTool ではなくフックに置く。</strong>
+  監査ログとパス検証をフックに置いているのはこのためです。
+  canUseTool に監査を書くと、<code>allowedTools</code> で自動承認したツールの記録が丸ごと欠けます。
+</div>
+
+<h4>フック（<code>src/guardrails/hooks.ts</code>）</h4>
+<pre><code>export const auditAndGuardPreToolUse: HookCallback = async (input, toolUseID) =&gt; {
+  if (input.hook_event_name !== "PreToolUse") return {};
+  const pre = input as PreToolUseHookInput;
+  const toolInput = (pre.tool_input ?? {}) as Record&lt;string, unknown&gt;;
+
+  // ① パス引数がワークスペース外を指していたら拒否（多層防御）
+  for (const key of ["file", "from", "to", "dir", "path", "file_path"]) {
+    const value = toolInput[key];
+    if (typeof value !== "string" || value === "") continue;
+    if (!isInsideWorkspace(value)) {
+      appendAudit({ kind: "hook.deny", tool: pre.tool_name, decision: "deny", /* ... */ });
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: "…作業フォルダからの相対パスで指定し直してください。",
+        },
+      };
+    }
+  }
+
+  // ② 監査ログ
+  appendAudit({ kind: "tool.call", tool: pre.tool_name, detail: { input: truncateForLog(toolInput) } });
+
+  return {};   // ← 空オブジェクト = 判断せず後続の評価に委ねる
+};</code></pre>
+
+<div class="note">
+  <b><code>return {}</code> と <code>permissionDecision: "allow"</code> の違い</b>
+  素通ししたいときは <code>{}</code> を返します。<code>"allow"</code> を返すと「フックが許可した」状態になりますが、
+  それでも後段の deny / ask ルールは評価されます（フックの allow はそれらを飛ばせません）。
+  意図を正確に表すため、判断しないときは <code>{}</code> が適切です。
+</div>
+
+<h4>承認ゲート（<code>src/guardrails/approval.ts</code>）</h4>
+<pre><code>export function createApprovalGate(options: ApprovalOptions = {}): CanUseTool {
+  return async (toolName, input, { signal }): Promise&lt;PermissionResult&gt; =&gt; {
+    // 標準入力が端末でないなら「聞けない」ので拒否する（fail closed）
+    if (!stdin.isTTY) {
+      return { behavior: "deny", message: "対話で承認を得られない環境です。…" };
+    }
+
+    const rl = readline.createInterface({ input: stdin, output: stdout });
+    const answer = await rl.question("実行してよいですか? [y=実行 / n=拒否] > ", { signal });
+
+    if (answer.trim().toLowerCase() === "y") {
+      return { behavior: "allow", updatedInput: input };   // 引数の差し替えも可能
+    }
+    return {
+      behavior: "deny",
+      // このメッセージは Claude が読む。次にどうすべきかを書く
+      message: "利用者がこの操作を承認しませんでした。ファイルへの書き込みは行わず、"
+             + "結果を文章で報告してください。同じ操作を再試行しないでください。",
+    };
+  };
+}</code></pre>
+
+<p>step2 からの差分は options の4項目だけです。</p>
+<pre><code>    allowedTools: [...READ_ONLY_TOOLS],   // 読み取りだけ自動承認（書き込みは載せない）
+    permissionMode: "default",            // "dontAsk" だと canUseTool が呼ばれない
+    hooks: buildGuardrailHooks(),
+    canUseTool: createApprovalGate(),</code></pre>
+
+<h4>実行結果（実測）</h4>
+<table>
+  <thead><tr><th>モード</th><th>結果</th><th>ツール</th><th>時間</th><th>監査イベント</th></tr></thead>
+  <tbody>
+    <tr><td><code>--auto-deny</code></td><td>書き込み1回を拒否 → <strong>再試行せず文章で報告</strong></td><td class="num">16回</td><td class="num">59.0秒</td><td class="num">32件（拒否1）</td></tr>
+    <tr><td>対話で <code>y</code></td><td>承認 → レポート生成（.md と .html）</td><td class="num">18回</td><td class="num">114.2秒</td><td class="num">69件</td></tr>
+  </tbody>
+</table>
+<p>拒否したときの Claude の応答（実際の出力から抜粋）:</p>
+<blockquote style="border-left:4px solid var(--line); margin-left:0; padding-left:1em; color:var(--muted)">
+「レポートファイルへの書き込みは承認が得られなかったため実行しませんでした。代わりに集計結果を以下にご報告します。（以下、部門別・取引先別の表）」
+</blockquote>
+<p>deny メッセージに「再試行しないでください」と書いたことが効いており、同じ操作のループに入っていません。<strong>拒否メッセージの文面は、そのままエージェントの次の行動を決めます。</strong></p>
+
+<h3 id="ch4-4">4-4. ステップ4: サブエージェントに分業させる</h3>
+
+<p>7月分と8月分の集計を子エージェントに任せ、親は返ってきた数値の比較とレポート執筆に集中させます。</p>
+
+<pre><code>const dataAnalyst: AgentDefinition = {
+  // description は「親がいつこの子を呼ぶか」の判断材料。曖昧だと呼ばれない
+  description:
+    "1つの月次請求ファイルを読み、指定された切り口で集計して数値だけを返す。" +
+    "複数の月を扱うときは、月ごとにこのエージェントを呼ぶこと。ファイルの書き出しはできない。",
+  prompt: "あなたは請求データの集計担当です。…考察や提案は不要です。数値だけを正確に返してください。",
+  tools: [...READ_ONLY_TOOLS],   // 子には読み取りツールだけ。書き込みは物理的に持たせない
+  model: "claude-haiku-4-5",     // 定型集計は安いモデルで足りる
+};
+
+// query() の options
+  agents: { "data-analyst": dataAnalyst },
+  tools: ["Agent"],                          // ← Agent を残さないと子を呼べない
+  allowedTools: ["Agent", ...READ_ONLY_TOOLS],
+  env: { ...process.env, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },  // ← 6-2 参照</code></pre>
+
+<h4>ここで押さえること</h4>
+<ul>
+  <li><strong>子は独立したコンテキストウィンドウを持つ。</strong>親に返るのは子の最終メッセージだけで、途中のツール呼び出しと結果は子の中に留まります。親の文脈が汚れません</li>
+  <li><strong>子に渡るのは Agent ツールの prompt 文字列だけ。</strong>親の会話履歴もシステムプロンプトも引き継がれないので、ファイルパスや前提は prompt に全部書く必要があります</li>
+  <li><strong>子ごとにモデルとツールを変えられる。</strong>読むだけの作業を安いモデルに回し、判断する親だけ上げる構成が組めます</li>
+  <li><strong><code>tools: ["Agent"]</code> を忘れない。</strong><code>agents</code> を定義しても、親に <code>Agent</code> ツールが無ければ子を呼べません</li>
+</ul>
+
+<h4>実行結果（実測）</h4>
+<div class="ok">
+  <b>step4 の結果</b>
+  子エージェント2体が起動し、7月・8月をそれぞれ集計。親が比較レポートを生成しました。<br>
+  ツール呼び出し21回 / 87.8秒 / 概算 $0.3920 / 監査47イベント<br>
+  生成されたレポート: 請求件数 60件→72件(+12)、請求合計 164,769,000円→228,250,000円(+63,481,000円)
+</div>
+
+<div class="warn">
+  <b>分業は必ず速くなるわけではない</b>
+  子の起動と往復のぶん、レイテンシとトークンが増えます。今回の2ファイル程度なら
+  step3 の直列実行（114.2秒 / $0.2760）と step4（87.8秒 / $0.3920）で、
+  <strong>時間は短縮したがコストは上がりました</strong>。
+  分業が効くのは、ファイル数が増えて親のコンテキストが膨らむ場合です。
+  「並列だから速い・安い」と決めつけず、実測してから採用してください。
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="ch5">5. 実機実行の記録（実測値）</h2>
+
+<p>すべて 2026-09-17、Windows 11 Pro / Node v24.18.0 / claude CLI 2.1.201 / Agent SDK 0.3.273 での測定です。コストは SDK が返す <code>total_cost_usd</code>（概算）です。</p>
+
+<table>
+  <thead>
+    <tr><th>実行</th><th>ツール呼び出し</th><th>時間</th><th>概算コスト</th><th>結果</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>step1（組み込みのみ）</td><td class="num">7回</td><td class="num">45.6秒</td><td class="num">$0.2345</td><td>Shift_JIS文字化け・xlsx読めず</td></tr>
+    <tr><td>step2（修正前）</td><td class="num">10回</td><td class="num">31.4秒</td><td class="num">$0.3088</td><td>正解一致（ただし引数エラーで1往復無駄）</td></tr>
+    <tr><td><strong>step2（修正後）</strong></td><td class="num">5回</td><td class="num">21.5秒</td><td class="num">$0.2573</td><td>正解一致</td></tr>
+    <tr><td>step3 <code>--auto-deny</code></td><td class="num">16回</td><td class="num">59.0秒</td><td class="num">$0.2365</td><td>書き込み拒否 → 文章報告</td></tr>
+    <tr><td>step3 対話承認</td><td class="num">18回</td><td class="num">114.2秒</td><td class="num">$0.2760</td><td>レポート2種生成</td></tr>
+    <tr><td>step4（背景実行のまま）</td><td class="num">11回</td><td class="num">50.0秒</td><td class="num">$0.2008</td><td><strong>失敗</strong>（6-2参照）</td></tr>
+    <tr><td><strong>step4（前景実行に修正）</strong></td><td class="num">21回</td><td class="num">87.8秒</td><td class="num">$0.3920</td><td>比較レポート生成</td></tr>
+  </tbody>
+</table>
+
+<h3>ツール定義の修正による改善（実測）</h3>
+<p>Zod スキーマの <code>.default()</code> を <code>.optional()</code> に変えただけで、同じ指示に対して次の差が出ました。</p>
+<table>
+  <thead><tr><th></th><th>修正前</th><th>修正後</th><th>差</th></tr></thead>
+  <tbody>
+    <tr><td>ツール呼び出し</td><td class="num">10回</td><td class="num">5回</td><td class="num">−50%</td></tr>
+    <tr><td>所要時間</td><td class="num">31.4秒</td><td class="num">21.5秒</td><td class="num">−32%</td></tr>
+    <tr><td>概算コスト</td><td class="num">$0.3088</td><td class="num">$0.2573</td><td class="num">−17%</td></tr>
+  </tbody>
+</table>
+<p>「ツール定義のわずかな改良が測定可能な性能向上を生む」という Anthropic の指摘は、この規模でも実際に確認できました。</p>
+
+<h3>監査ログ</h3>
+<p>全ツール呼び出しと権限判断が <code>workspace/.audit/agent-audit.jsonl</code> に1行1イベントで記録されます。step4（前景実行）での内訳:</p>
+<pre><code>  8  tool.call          mcp__office__read_table
+  8  tool.call          mcp__office__aggregate_table
+  2  tool.call          mcp__office__list_files
+  2  tool.call          Agent
+  2  subagent.start
+  2  subagent.stop
+  1  tool.call          mcp__office__write_report
+  1  permission         mcp__office__write_report
+（tool.result を含めて総イベント数 47）</code></pre>
+
+<!-- ==================================================================== -->
+<h2 id="ch6">6. はまりどころ 10件（実際に踏んだもの）</h2>
+
+<h3 id="ch6-1">6-1. Zod の <code>.default()</code> が必須扱いになる</h3>
+<div class="ng">
+  <b>症状</b>
+  <code>z.string().default("")</code> と書いた省略可能なパラメータが、Claude 側では必須として扱われ、
+  省略して呼ぶと <code>Invalid input: expected nonoptional, received undefined</code> でバリデーションエラー。
+  Claude が「sheetパラメータが必須のようなので、空文字を指定してやり直します」と言って1往復無駄にしていました。
+</div>
+<p><strong>対処:</strong> 省略可能な引数は <code>.optional()</code> にし、既定値はスキーマではなく<strong>ハンドラ側で埋める</strong>。</p>
+<pre><code>// 悪い
+sheet: z.string().default("").describe("Excel のシート名"),
+
+// 良い
+sheet: z.string().optional().describe("Excel のシート名。省略時は先頭シート"),
+// ハンドラ内
+const sheet = args.sheet ?? "";</code></pre>
+<p>この1点の修正でツール呼び出しが半減しました（5章参照）。<strong>ツール定義の不備は、コストとレイテンシに直接跳ね返ります。</strong></p>
+
+<h3 id="ch6-2">6-2. サブエージェントは既定でバックグラウンド実行され、承認が通らない</h3>
+<div class="ng">
+  <b>症状</b>
+  step4 で、子エージェントのツール呼び出しがすべて
+  <code>The user doesn't want to take this action right now. STOP what you are doing...</code>
+  で失敗。<code>--auto-allow</code>（全承認モード）にしても同じ。
+  さらに厄介なことに、<strong>PreToolUse フックにも canUseTool にも届いていないため、監査ログに何も残りません</strong>。
+  親のツール呼び出しだけが記録され、原因の手掛かりが得られない状態でした。
+</div>
+<p><strong>原因:</strong> サブエージェントは既定でバックグラウンド実行されます。バックグラウンドの子がツールの承認を必要としたとき、Claude Code は承認プロンプトを「親セッションのUI」に出そうとしますが、SDK 経由の実行にはそのUIが無いため、拒否として処理されます。</p>
+<p><strong>対処:</strong> 環境変数で子をフォアグラウンド実行にします。</p>
+<pre><code>env: {
+  ...process.env,                              // ← 6-3 参照。必須
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
+},</code></pre>
+<p>修正後、子のツール呼び出しも親と同じ経路を通るようになり、監査ログのイベント数が4件から47件に増えました（＝これまで記録されていなかった子の動作が全部見えるようになった）。</p>
+<div class="note">
+  <b>切り分けの決め手になったのは監査ログ</b>
+  「フックに届いていない」という事実が、原因が自分のコードより手前にあることを示していました。
+  監査ログをフックに置いておかなければ、この切り分けはできませんでした。
+</div>
+
+<h3 id="ch6-3">6-3. TypeScript SDK の <code>env</code> は環境変数を「置き換える」</h3>
+<p>Python SDK は継承した環境変数に<strong>マージ</strong>しますが、TypeScript SDK は<strong>置換</strong>します。<code>process.env</code> を展開しないと <code>PATH</code> ごと消え、<code>claude</code> CLI が起動しなくなります。</p>
+<pre><code>// 危険
+env: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
+
+// 正しい
+env: { ...process.env, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },</code></pre>
+
+<h3 id="ch6-4">6-4. デスクトップアプリのログインと CLI のログインは別</h3>
+<p>3-3 に記載。<code>~/.claude/.credentials.json</code> の存在を見て「ログイン済み」と判定すると誤判定します。<strong>実際に1回呼んで確かめる</strong>のが確実です。</p>
+
+<h3 id="ch6-5">6-5. <code>canUseTool</code> が例外を投げると原因が追えなくなる</h3>
+<p>非TTY環境（パイプ実行・CI・バックグラウンド起動）で <code>readline</code> の <code>question()</code> は EOF で例外になります。この例外をそのまま外に投げると、SDK 側が原因不明の拒否として処理し、<strong>拒否理由が Claude にも監査ログにも残りません</strong>。</p>
+<p><strong>対処:</strong> 「聞けないときは拒否する（fail closed）」を明示的に実装し、理由を記録します。</p>
+<pre><code>if (!stdin.isTTY) {
+  appendAudit({ kind: "permission", tool: toolName, decision: "no-tty-deny", /* ... */ });
+  return { behavior: "deny", message: "対話で承認を得られない環境で実行されているため…" };
+}</code></pre>
+
+<h3 id="ch6-6">6-6. <code>CLAUDE_SDK_CAN_USE_TOOL_SHADOWED</code> 警告の意味</h3>
+<p>実行時に次の警告が出ます。</p>
+<pre><code>(node:7288) [CLAUDE_SDK_CAN_USE_TOOL_SHADOWED] Warning: canUseTool will not be invoked for:
+Agent, mcp__office__list_files, mcp__office__read_table, mcp__office__aggregate_table.
+Bare allowedTools entries auto-approve the whole tool before the callback is consulted.</code></pre>
+<p>これは「<code>allowedTools</code> に素の名前を並べたので、そのツールは <code>canUseTool</code> に届かない」という注意喚起で、本プロジェクトでは<strong>意図どおり</strong>です（読み取りは自動承認、書き込みだけ承認ゲート）。全ツールに効かせたい検査はフック側に置いてあります。意味を理解した上でこのコードのみ抑止しています。</p>
+
+<h3 id="ch6-7">6-7. 組み込みの Read は Shift_JIS と .xlsx を扱えない</h3>
+<p>4-1 に記載。日本の業務データを扱うなら、文字コード判定つきの読み込みツールを自作するのが実質必須です。Node.js 20 以降は full-icu 同梱なので <code>TextDecoder("shift_jis")</code> がそのまま使えます。</p>
+<pre><code>export function decodeTextAuto(buf: Buffer) {
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    return { text: new TextDecoder("utf-8").decode(buf.subarray(3)), encoding: "utf-8-bom" };
+  }
+  try {
+    // fatal: true にすると不正なバイト列で例外 = UTF-8 でないと判定できる
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(buf), encoding: "utf-8" };
+  } catch {
+    return { text: new TextDecoder("shift_jis").decode(buf), encoding: "shift_jis" };
+  }
+}</code></pre>
+
+<h3 id="ch6-8">6-8. <code>allowedTools</code> は制限ではない</h3>
+<p>触らせたくないツールは <code>disallowedTools</code> に素の名前を入れるか、<code>tools</code> から外して<strong>Claudeの視界から消す</strong>。とくに <code>permissionMode: "bypassPermissions"</code> では <code>allowedTools</code> は一切の制限になりません（リストに無いツールも全部承認されます）。</p>
+
+<h3 id="ch6-9">6-9. 集計の定義が曖昧だと数字が変わる</h3>
+<p>「未入金」を <code>入金状況 = "未入金"</code> と解釈するか <code>入金状況 ≠ "入金済"</code> と解釈するかで、同じデータから <strong>3件 / 7,095,000円</strong> と <strong>11件 / 35,772,000円</strong> という別の答えが出ます（「一部入金」8件の扱いの差）。実際、step3 と step4 で Claude は異なる解釈を採りました。</p>
+<div class="warn">
+  <b>これはAIの間違いではない</b>
+  どちらの集計も、ツールに渡された条件どおりに正確に計算されています。曖昧なのは<strong>指示の方</strong>です。
+  エージェントに任せる業務では、こうした定義を指示文かシステムプロンプトに明記しないと、
+  実行のたびに違う数字が出ます。人間の担当者同士なら暗黙に揃っていた前提が、ここで表面化します。
+</div>
+
+<h3 id="ch6-10">6-10. peer 依存のバージョンを勘で書かない</h3>
+<p>3-2 に記載。<code>npm view &lt;pkg&gt; peerDependencies</code> で確認してから書きます。</p>
+
+<!-- ==================================================================== -->
+<h2 id="ch7">7. 検証の作り方 — 何をテストで担保したか</h2>
+
+<p>テストは76件、すべて<strong>LLMを呼ばずに</strong>実行できます（<code>npm test</code> で約1.5秒）。エージェントの出力は毎回変わりますが、その土台になる部分は変わってはいけません。</p>
+
+<table>
+  <thead><tr><th>ファイル</th><th>件数</th><th>担保する内容</th></tr></thead>
+  <tbody>
+    <tr><td><code>tests/workspace.test.ts</code></td><td class="num">14</td><td>パス脱出の遮断（<code>../</code>、絶対パス、UNC、NUL混入、兄弟ディレクトリへの前方一致）</td></tr>
+    <tr><td><code>tests/table.test.ts</code></td><td class="num">33</td><td>CSVパース（クォート内カンマ・改行・<code>""</code>エスケープ）、文字コード判定、浮動小数点誤差の排除、集計の決定論性</td></tr>
+    <tr><td><code>tests/integration.test.ts</code></td><td class="num">11</td><td>実ファイルでの読み込みと、<strong>既知の正解値との一致</strong>。Excel数式セル、BOM混入、HTMLエスケープ</td></tr>
+    <tr><td><code>tests/guardrails.test.ts</code></td><td class="num">18</td><td>フックが脱出パスを機械的に拒否すること、監査ログが漏れなく残ること、承認ゲートの挙動</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <b>「Claude が気を利かせてやめてくれた」は検証ではない</b>
+  実際、サンドボックス外へのアクセスを指示したとき、Claude はツールを呼ぶ前に自主的に断りました。
+  丁寧な振る舞いですが、<strong>これはガードレールが効いた証拠になりません</strong>。
+  プロンプトが変われば結果も変わります。
+  そこで <code>tests/guardrails.test.ts</code> では、フック関数を直接呼び出して
+  7種類の脱出パターンが機械的に拒否されることを確認しています。
+</div>
+
+<h4>金額の誤差を出さない実装</h4>
+<p>IEEE754 の仕様上 <code>0.1 + 0.2 === 0.30000000000000004</code> になります。金額集計ではこれがそのまま帳簿の1円ズレになるので、最大小数桁数だけ 10<sup>n</sup> 倍して整数で足し、最後に戻します。</p>
+<pre><code>export function sumExact(values: number[]): number {
+  if (values.length === 0) return 0;
+  let maxDecimals = 0;
+  for (const v of values) {
+    const s = String(v); const dot = s.indexOf(".");
+    if (dot >= 0) maxDecimals = Math.max(maxDecimals, s.length - dot - 1);
+  }
+  if (maxDecimals === 0) return values.reduce((a, b) =&gt; a + b, 0);
+  const scale = 10 ** maxDecimals;
+  return values.reduce((a, b) =&gt; a + Math.round(b * scale), 0) / scale;
+}</code></pre>
+
+<!-- ==================================================================== -->
+<h2 id="ch8">8. 業務に持っていくときの注意</h2>
+
+<h3>8-1. 認証方式の切り替えが必要</h3>
+<div class="warn">
+  <b>ライセンス上の制約（公式ドキュメントに明記）</b>
+  Claude Agent SDK の公式ドキュメントには、
+  <strong>事前承認がない限り、サードパーティ開発者が自社の製品（Claude Agent SDK で構築したエージェントを含む）において
+  claude.ai のログインやレート上限を利用者に提供することは認められない</strong>と記載されています。
+  クイックスタートに記載の API キー認証を使うよう案内されています。<br><br>
+  自分のマシンでの開発・学習にサブスク認証を使うのは問題ありませんが、
+  <strong>社内ツールとして配布・運用する段階では <code>ANTHROPIC_API_KEY</code>（従量課金）への切り替えが必要</strong>です。
+  本プロジェクトは環境変数 <code>ANTHROPIC_API_KEY</code> が設定されていればそちらが優先されるため、コード変更は不要です。
+</div>
+
+<h3>8-2. リスクに応じた3段階のゲート設計</h3>
+<p>1-3 で触れた原則を、本プロジェクトでは次のように実装しています。業務適用時もこの分け方を出発点にできます。</p>
+<table>
+  <thead><tr><th>リスク</th><th>実装</th><th>本プロジェクトでの該当</th></tr></thead>
+  <tbody>
+    <tr><td>読み取り専用</td><td><code>allowedTools</code> に載せて自動承認</td><td><code>list_files</code> / <code>read_table</code> / <code>aggregate_table</code></td></tr>
+    <tr><td>状態変更・可逆</td><td><code>canUseTool</code> で承認、監査ログに記録</td><td><code>write_report</code></td></tr>
+    <tr><td>不可逆・高コスト</td><td><code>canUseTool</code> で承認＋内容の明示表示</td><td><code>move_file</code></td></tr>
+    <tr><td>そもそも触らせない</td><td><code>disallowedTools</code> / <code>tools</code> から除外</td><td>削除機能は実装していない（<code>move_file</code> のみ）</td></tr>
+  </tbody>
+</table>
+
+<h3>8-3. 暴走とコストの上限</h3>
+<table>
+  <thead><tr><th>設定</th><th>効果</th></tr></thead>
+  <tbody>
+    <tr><td><code>maxTurns: 40</code></td><td>1回の実行で許すAPI往復の上限</td></tr>
+    <tr><td><code>maxBudgetUsd</code></td><td>クエリ全体の概算コスト上限。到達するとサブエージェントの起動を拒否し、実行中の背景サブエージェントも止めて <code>error_max_budget_usd</code> で終了する</td></tr>
+    <tr><td><code>CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH</code></td><td>サブエージェントの入れ子の深さ（既定3）</td></tr>
+    <tr><td><code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS</code></td><td>同時実行数（既定20）</td></tr>
+  </tbody>
+</table>
+<p>本プロジェクトでは <code>maxTurns</code> のみ設定しています。業務運用では <code>maxBudgetUsd</code> の併用を検討する余地があります（未検証）。</p>
+
+<h3>8-4. 監査ログの保全</h3>
+<p>現在の実装は <code>workspace/.audit/agent-audit.jsonl</code> へのローカル追記のみです。実運用では、エージェント自身が触れない場所（別ドライブ、別サーバ、追記専用ストレージ）に出すべきです。本プロジェクトではサンドボックス内に置いているため、ツールの実装漏れがあれば理論上は改ざんされ得ます。</p>
+
+<!-- ==================================================================== -->
+<h2 id="ch9">9. 確認していないこと</h2>
+
+<p>本書の記載のうち、このPCで実際に確認していない事項を明示します。</p>
+
+<ul>
+  <li><strong>APIキー認証での動作。</strong>今回はすべて claude CLI のログイン認証で実行しました。<code>ANTHROPIC_API_KEY</code> 経由の動作は未検証です（コード上は分岐していますが実行していません）</li>
+  <li><strong><code>maxBudgetUsd</code> の挙動。</strong>設定していないため、上限到達時の動作は未確認です</li>
+  <li><strong>外部 MCP サーバとの接続。</strong>in-process MCP サーバのみを使用しました。別プロセスの MCP サーバや、MCP 仕様 2026-07-28 版の新機能は未検証です</li>
+  <li><strong>大規模データでの挙動。</strong>最大72行のCSVでの検証です。数万行のファイルでのメモリ・トークン消費は未測定です</li>
+  <li><strong>LangGraph / OpenAI Agents SDK との実地比較。</strong>1章の比較は公開情報に基づく整理であり、同じ題材での実装比較は行っていません</li>
+  <li><strong>コスト値の正確性。</strong><code>total_cost_usd</code> は SDK が返す概算値です。実際の請求額との一致は確認していません</li>
+  <li><strong>サブエージェントの並列度。</strong>今回は子2体までです。多数の子を並列に走らせたときの挙動は未検証です</li>
+  <li><strong>Windows 以外での動作。</strong>パス検証まわりは Windows 固有の考慮（ドライブ指定、UNC、<code>\</code> 区切り）を含みます。macOS / Linux では未実行です</li>
+</ul>
+
+<!-- ==================================================================== -->
+<h2 id="ch10">10. 出典</h2>
+
+<h3>公式ドキュメント</h3>
+<ul>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/overview" target="_blank" rel="noopener">Agent SDK overview — Claude Docs</a>（SDK の位置づけ、認証・ライセンス条件）</li>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/typescript" target="_blank" rel="noopener">TypeScript SDK reference — Claude Docs</a>（<code>query()</code>、<code>Options</code>、<code>tool()</code>、<code>createSdkMcpServer()</code>）</li>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/custom-tools" target="_blank" rel="noopener">Give Claude custom tools — Claude Docs</a>（in-process MCP サーバ、ツール注釈、エラー処理）</li>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/permissions" target="_blank" rel="noopener">Configure permissions — Claude Docs</a>（権限の評価順、permissionMode、allowedTools の性質）</li>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/hooks" target="_blank" rel="noopener">Intercept and control agent behavior with hooks — Claude Docs</a>（フックイベント一覧、入出力の形）</li>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/subagents" target="_blank" rel="noopener">Subagents in the SDK — Claude Docs</a>（AgentDefinition、継承されるもの、深さ・同時実行・予算の上限）</li>
+  <li><a href="https://code.claude.com/docs/en/sub-agents" target="_blank" rel="noopener">Claude Code subagents — Claude Docs</a>（前景/背景実行、背景実行時のツールフィルタ）</li>
+</ul>
+
+<h3>設計原則</h3>
+<ul>
+  <li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents" target="_blank" rel="noopener">Writing effective tools for AI agents — Anthropic Engineering</a></li>
+  <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Effective context engineering for AI agents — Anthropic Engineering</a></li>
+</ul>
+
+<h3>MCP</h3>
+<ul>
+  <li><a href="https://modelcontextprotocol.io/specification/2026-07-28" target="_blank" rel="noopener">Model Context Protocol Specification 2026-07-28</a></li>
+  <li><a href="https://blog.modelcontextprotocol.io/posts/sdk-betas-2026-07-28/" target="_blank" rel="noopener">Beta SDKs for the 2026-07-28 MCP Spec — MCP Blog</a></li>
+  <li><a href="https://github.com/modelcontextprotocol/typescript-sdk" target="_blank" rel="noopener">modelcontextprotocol/typescript-sdk — GitHub</a></li>
+</ul>
+
+<h3>フレームワーク比較・業界動向（参考）</h3>
+<ul>
+  <li><a href="https://www.morphllm.com/ai-agent-framework" target="_blank" rel="noopener">AI Agent Frameworks (2026 Update): 8 SDKs Compared</a></li>
+  <li><a href="https://docs.langchain.com/oss/python/deepagents/comparison" target="_blank" rel="noopener">Comparison with Claude Agent SDK — LangChain Docs</a></li>
+  <li><a href="https://arpable.com/artificial-intelligence/agent/ai-agent-guardrails-human-review/" target="_blank" rel="noopener">AIエージェントのGuardrailsとは？Human Review・承認フロー・停止条件の設計実務【2026年版】</a></li>
+  <li><a href="https://aigentlab.tech/articles/ai-agent-human-in-the-loop-approval-patterns-2026/" target="_blank" rel="noopener">Human-in-the-Loop完全ガイド｜エージェント承認設計【2026】</a></li>
+</ul>
+
+<div class="note">
+  <b>出典の扱いについて</b>
+  「公式ドキュメント」「設計原則」「MCP」の各項は、記載内容を直接参照して本書に反映しています。
+  「フレームワーク比較・業界動向」は第三者の解説記事であり、1章の整理の参考として挙げたものです。
+  個々の記述の正確性は各記事の責任範囲であり、本書では公式情報と一致する範囲に限って採用しています。
+</div>
+
+<footer>
+  ai-agent-lab — Claude Agent SDK で業務自動化エージェントを作る<br>
+  作成: 2026-09-17 ／ 実行環境: Windows 11 Pro 10.0.26300, Node v24.18.0, claude CLI 2.1.201, Agent SDK 0.3.273<br>
+  関連: <a href="02_ソースコード解説書.html">ソースコード解説書</a>
+</footer>
+
+</div>
+</body>
+</html>

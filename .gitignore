@@ -1,0 +1,14 @@
+node_modules/
+*.log
+.env
+.env.local
+
+# エージェントの作業領域(生成物)。サンプルデータは npm run setup:data で再生成できる
+workspace/
+!workspace/.gitkeep
+
+# 監査ログ
+*.jsonl
+
+# 動作確認用の一時ファイル
+_probe.ts

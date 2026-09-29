@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-agent-lab ソースコード解説書 — 全19ファイル・3,276行</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg:#1b1d21; --bg:#ffffff; --muted:#5c6470; --line:#dfe3e8;
+    --accent:#1f5f9c; --accent2:#0d7a5f; --head:#f2f5f8; --code-bg:#f6f8fa;
+    --warn-bg:#fff8e6; --warn-line:#e0a83a; --ok-bg:#eefaf4; --ok-line:#3aa87a;
+    --ng-bg:#fdeeee; --ng-line:#c0504d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg:#e6e8eb; --bg:#16181c; --muted:#9aa4b2; --line:#2e333b;
+      --accent:#7fb2e5; --accent2:#5fc7a4; --head:#1f232a; --code-bg:#1c1f25;
+      --warn-bg:#2b2410; --warn-line:#b08a2e; --ok-bg:#12251e; --ok-line:#3aa87a;
+      --ng-bg:#2a1616; --ng-line:#c0504d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:0 16px 96px; background:var(--bg); color:var(--fg);
+         font-family:"Segoe UI","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif; line-height:1.85; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  header.title { padding:48px 0 24px; border-bottom:4px solid var(--accent); margin-bottom:8px; }
+  header.title h1 { font-size:1.7rem; margin:0 0 .4em; line-height:1.4; }
+  header.title .sub { color:var(--muted); font-size:.95rem; }
+  h2 { font-size:1.3rem; margin:2.8em 0 .8em; padding:.45em .7em; background:var(--head);
+       border-left:6px solid var(--accent); border-radius:0 4px 4px 0; }
+  h3 { font-size:1.08rem; color:var(--accent); margin:2.2em 0 .6em;
+       border-bottom:1px solid var(--line); padding-bottom:.3em; }
+  h3 .lines { float:right; font-size:.78rem; color:var(--muted); font-weight:400; }
+  h4 { font-size:.98rem; margin:1.5em 0 .5em; }
+  p { margin:.8em 0; }
+  table { border-collapse:collapse; width:100%; margin:1.2em 0; font-size:.9rem; }
+  th, td { border:1px solid var(--line); padding:.5em .65em; text-align:left; vertical-align:top; }
+  th { background:var(--head); font-weight:600; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; font-size:.9em;
+         font-family:"Cascadia Mono",Consolas,"Courier New",monospace; }
+  pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+        padding:14px 16px; overflow-x:auto; font-size:.85rem; line-height:1.62;
+        font-family:"Cascadia Mono",Consolas,"Courier New",monospace; }
+  pre code { background:none; padding:0; font-size:1em; }
+  a { color:var(--accent); }
+  .note, .warn, .ok, .ng { border-radius:6px; padding:12px 16px; margin:1.2em 0; border-left:5px solid; }
+  .note { background:var(--head); border-color:var(--accent); }
+  .warn { background:var(--warn-bg); border-color:var(--warn-line); }
+  .ok   { background:var(--ok-bg); border-color:var(--ok-line); }
+  .ng   { background:var(--ng-bg); border-color:var(--ng-line); }
+  .note b, .warn b, .ok b, .ng b { display:block; margin-bottom:.3em; }
+  nav.toc { background:var(--head); border:1px solid var(--line); border-radius:8px; padding:20px 26px; margin:28px 0 40px; }
+  nav.toc h2 { background:none; border:none; padding:0; margin:0 0 .6em; font-size:1.1rem; }
+  nav.toc ol { margin:0; padding-left:1.4em; }
+  nav.toc > ol > li { margin:.35em 0; font-weight:600; }
+  nav.toc ol ol { padding-left:1.2em; }
+  nav.toc ol ol li { font-weight:400; font-size:.9rem; margin:.12em 0; }
+  .num { text-align:right; font-variant-numeric: tabular-nums; }
+  footer { margin-top:60px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+  ul, ol { padding-left:1.5em; }
+  li { margin:.3em 0; }
+  .filepath { display:inline-block; background:var(--accent); color:#fff; padding:.15em .6em;
+              border-radius:4px; font-size:.82rem; font-family:"Cascadia Mono",Consolas,monospace; }
+  .layer { border:2px solid var(--accent); border-radius:8px; padding:4px 18px 18px; margin:2em 0; }
+  .layer > h3:first-child { margin-top:1em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="title">
+  <h1>ai-agent-lab ソースコード解説書</h1>
+  <div class="sub">
+    TypeScript 19ファイル・3,276行 ／ 作成日: 2026-09-17<br>
+    対象: <code>C:\Users\HideoA\Desktop\Calude\ai-agent-lab</code> ／
+    関連: <a href="01_調査編と構築手順書.html">調査編＋構築手順書</a>
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>目次</h2>
+  <ol>
+    <li><a href="#arch">全体の構造 — なぜこの分け方なのか</a></li>
+    <li><a href="#l1">基盤層: 設定とサンドボックス</a>
+      <ol>
+        <li><a href="#config">src/config.ts</a></li>
+        <li><a href="#workspace">src/lib/workspace.ts</a></li>
+      </ol>
+    </li>
+    <li><a href="#l2">計算層: 表データと出力</a>
+      <ol>
+        <li><a href="#table">src/lib/table.ts</a></li>
+        <li><a href="#render">src/lib/render.ts</a></li>
+      </ol>
+    </li>
+    <li><a href="#l3">ツール層: Claude に渡す関数</a>
+      <ol>
+        <li><a href="#tools">src/tools/office-tools.ts</a></li>
+      </ol>
+    </li>
+    <li><a href="#l4">統制層: フック・承認・監査</a>
+      <ol>
+        <li><a href="#audit">src/lib/audit.ts</a></li>
+        <li><a href="#hooks">src/guardrails/hooks.ts</a></li>
+        <li><a href="#approval">src/guardrails/approval.ts</a></li>
+      </ol>
+    </li>
+    <li><a href="#l5">実行層: エージェント本体</a>
+      <ol>
+        <li><a href="#streamview">src/lib/stream-view.ts</a></li>
+        <li><a href="#steps">src/step1〜step4.ts の差分</a></li>
+        <li><a href="#cli">src/cli.ts</a></li>
+      </ol>
+    </li>
+    <li><a href="#l6">補助: データ生成と診断</a></li>
+    <li><a href="#l7">テスト</a></li>
+    <li><a href="#read">読む順番のおすすめ</a></li>
+  </ol>
+</nav>
+
+<!-- ==================================================================== -->
+<h2 id="arch">1. 全体の構造 — なぜこの分け方なのか</h2>
+
+<p>このプロジェクトは5層に分かれています。層を分けた理由は1つで、<strong>「LLMの気まぐれに左右される部分」と「絶対に決定論的でなければならない部分」を物理的に隔離する</strong>ためです。</p>
+
+<pre><code>┌─────────────────────────────────────────────────────────┐
+│ 実行層     step1〜4.ts / cli.ts        ← query() を呼ぶ  │
+│            stream-view.ts               ← 過程を表示     │
+├─────────────────────────────────────────────────────────┤
+│ 統制層     guardrails/hooks.ts          ← 全呼び出しを検査│
+│            guardrails/approval.ts       ← 人間の承認      │
+│            lib/audit.ts                 ← 記録           │
+├─────────────────────────────────────────────────────────┤
+│ ツール層   tools/office-tools.ts        ← Claude の接点   │
+├─────────────────────────────────────────────────────────┤
+│ 計算層     lib/table.ts                 ← 純粋な計算      │
+│            lib/render.ts                ← 純粋な整形      │
+├─────────────────────────────────────────────────────────┤
+│ 基盤層     config.ts / lib/workspace.ts ← 境界の定義      │
+└─────────────────────────────────────────────────────────┘
+
+   ↑ LLM が関与するのは「実行層」と「ツール層の呼び出し判断」だけ。
+     計算層より下は LLM から独立していて、テストで完全に担保できる。</code></pre>
+
+<div class="note">
+  <b>この分け方が効く理由</b>
+  エージェントの出力は実行のたびに変わります。しかし「請求合計は 228,250,000 円」という答えが
+  変わってはいけません。計算層を LLM から切り離しておけば、
+  <strong>答えの正しさは <code>npm test</code> で保証でき、LLM に問うのは「どう集計するか」の判断だけ</strong>になります。
+  逆に、ツールの中で LLM に計算させたり、LLM に HTML を書かせたりすると、
+  この保証が一切効かなくなります。
+</div>
+
+<table>
+  <thead><tr><th>層</th><th>ファイル</th><th>行数</th><th>LLM依存</th><th>テスト</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="2">基盤</td><td><code>config.ts</code></td><td class="num">44</td><td>なし</td><td>—</td></tr>
+    <tr><td><code>lib/workspace.ts</code></td><td class="num">110</td><td>なし</td><td>14件</td></tr>
+    <tr><td rowspan="2">計算</td><td><code>lib/table.ts</code></td><td class="num">448</td><td>なし</td><td>33件</td></tr>
+    <tr><td><code>lib/render.ts</code></td><td class="num">185</td><td>なし</td><td>4件</td></tr>
+    <tr><td>ツール</td><td><code>tools/office-tools.ts</code></td><td class="num">463</td><td>呼び出し判断のみ</td><td>間接</td></tr>
+    <tr><td rowspan="3">統制</td><td><code>lib/audit.ts</code></td><td class="num">72</td><td>なし</td><td>間接</td></tr>
+    <tr><td><code>guardrails/hooks.ts</code></td><td class="num">123</td><td>なし</td><td>15件</td></tr>
+    <tr><td><code>guardrails/approval.ts</code></td><td class="num">157</td><td>なし</td><td>3件</td></tr>
+    <tr><td rowspan="3">実行</td><td><code>lib/stream-view.ts</code></td><td class="num">170</td><td>表示のみ</td><td>—</td></tr>
+    <tr><td><code>step1〜4.ts</code></td><td class="num">451</td><td>あり</td><td>—</td></tr>
+    <tr><td><code>cli.ts</code></td><td class="num">147</td><td>あり</td><td>—</td></tr>
+    <tr><td>補助</td><td><code>scripts/*.ts</code></td><td class="num">350</td><td>なし</td><td>—</td></tr>
+    <tr><td>テスト</td><td><code>tests/*.ts</code></td><td class="num">556</td><td>なし</td><td>76件</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================================================================== -->
+<h2 id="l1">2. 基盤層: 設定とサンドボックス</h2>
+
+<div class="layer">
+
+<h3 id="config">2-1. <span class="filepath">src/config.ts</span><span class="lines">44行</span></h3>
+
+<p>ワークスペースの場所、モデル、上限を1か所に集めるだけのファイルです。小さいですが、<strong>サンドボックスの境界をコードのあちこちに散らさない</strong>という意図があります。後から権限を見直すとき、境界が1か所にないと調べきれません。</p>
+
+<pre><code>import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// ESM では __dirname が存在しない（参照すると ReferenceError）。
+// import.meta.url から自分の位置を求めるのが定石。
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+export const PROJECT_ROOT = path.resolve(HERE, "..");
+
+// 環境変数 AGENT_WORKSPACE で差し替え可能（テストで一時ディレクトリを使うため）
+export const WORKSPACE_ROOT = path.resolve(
+  process.env.AGENT_WORKSPACE ?? path.join(PROJECT_ROOT, "workspace"),
+);
+
+export const AUDIT_LOG_PATH = path.join(WORKSPACE_ROOT, ".audit", "agent-audit.jsonl");
+
+export const MODEL_MAIN  = process.env.AGENT_MODEL       ?? "claude-sonnet-5";
+export const MODEL_CHEAP = process.env.AGENT_MODEL_CHEAP ?? "claude-haiku-4-5";
+export const MAX_TURNS   = Number(process.env.AGENT_MAX_TURNS ?? 40);</code></pre>
+
+<div class="warn">
+  <b>ESM の <code>__dirname</code> 問題</b>
+  <code>"type": "module"</code> の TypeScript で <code>__dirname</code> を書くと、
+  型チェックは通っても<strong>実行時に <code>ReferenceError</code> になります</strong>。
+  <code>import.meta.url</code> から導出するのが正しい書き方です。
+</div>
+
+<h3 id="workspace">2-2. <span class="filepath">src/lib/workspace.ts</span><span class="lines">110行 / テスト14件</span></h3>
+
+<p>エージェントに渡すツールは、<strong>LLM が組み立てた文字列をそのままパスとして受け取ります</strong>。つまりパスは「利用者入力」と同じ扱いで検証しなければなりません。</p>
+
+<pre><code>export function resolveInWorkspace(relativePath: string, root = WORKSPACE_ROOT): string {
+  // NUL 混入はパス検証を素通りさせる古典的な手口なので先に落とす
+  if (relativePath.includes("\0")) throw new WorkspaceViolationError(relativePath, "NUL 文字を含む");
+
+  // UNC パス（\\server\share）は path.isAbsolute の前に明示的に弾く
+  if (relativePath.startsWith("\\\\") || relativePath.startsWith("//"))
+    throw new WorkspaceViolationError(relativePath, "UNC パスは禁止");
+
+  // 絶対パス（/etc/passwd, C:\Windows\...）は受け付けない
+  if (path.isAbsolute(relativePath) || /^[a-zA-Z]:/.test(relativePath))
+    throw new WorkspaceViolationError(relativePath, "絶対パスは禁止");
+
+  const absoluteRoot = path.resolve(root);
+  const candidate = path.resolve(absoluteRoot, relativePath);
+
+  // 解決後に root の外へ出ていないかを path.relative で判定する。
+  // startsWith による前方一致は "workspace-backup" のような
+  // 兄弟ディレクトリを通してしまうので使わない。
+  const rel = path.relative(absoluteRoot, candidate);
+  if (rel !== "" && (rel.startsWith("..") || path.isAbsolute(rel)))
+    throw new WorkspaceViolationError(relativePath, "ワークスペースの外を指している");
+
+  return candidate;
+}</code></pre>
+
+<h4>4つのチェックがそれぞれ塞ぐもの</h4>
+<table>
+  <thead><tr><th>チェック</th><th>塞ぐ入力</th><th>これが無いと</th></tr></thead>
+  <tbody>
+    <tr><td>NUL文字</td><td><code>ok.csv\0.png</code></td><td>拡張子チェックを騙して別のファイルを開ける</td></tr>
+    <tr><td>UNCパス</td><td><code>\\server\share\x.csv</code></td><td>ネットワーク上の別マシンにアクセスされる</td></tr>
+    <tr><td>絶対パス</td><td><code>C:\Windows\win.ini</code>, <code>/etc/passwd</code></td><td>システムファイルを読まれる</td></tr>
+    <tr><td><code>path.relative</code> 判定</td><td><code>../../secret.txt</code></td><td>親ディレクトリへ脱出される</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <b><code>startsWith</code> で境界判定してはいけない</b>
+  <code>candidate.startsWith(root)</code> という書き方をよく見ますが、これは
+  <code>C:\...\workspace</code> と <code>C:\...\workspace-backup</code> を区別できません。
+  後者も前方一致で通ってしまいます。<code>path.relative()</code> の結果が
+  <code>..</code> で始まらないことを見るのが正しい判定です。
+  テスト <code>tests/workspace.test.ts</code> にこのケースを入れてあります。
+</div>
+
+<p>さらに、シンボリックリンク経由の脱出を塞ぐ版も用意しています。実体が存在するパスにのみ使えます。</p>
+<pre><code>export function resolveExistingInWorkspace(relativePath: string, root = WORKSPACE_ROOT): string {
+  const candidate = resolveInWorkspace(relativePath, root);
+  if (!fs.existsSync(candidate)) return candidate;   // 新規作成なら実体チェック不可
+
+  const realRoot = fs.realpathSync(path.resolve(root));
+  const realCandidate = fs.realpathSync(candidate);  // ← リンクを辿った実体
+  const rel = path.relative(realRoot, realCandidate);
+  if (rel !== "" && (rel.startsWith("..") || path.isAbsolute(rel)))
+    throw new WorkspaceViolationError(relativePath, "シンボリックリンクがワークスペース外を指している");
+  return realCandidate;
+}</code></pre>
+
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="l2">3. 計算層: 表データと出力</h2>
+
+<div class="layer">
+
+<h3 id="table">3-1. <span class="filepath">src/lib/table.ts</span><span class="lines">448行 / テスト33件</span></h3>
+
+<p>このプロジェクトで一番大きいファイルです。<strong>「数を数える・足す」を絶対に LLM にやらせない</strong>という方針の実体がここにあります。</p>
+
+<h4>(a) 文字コードの自動判定</h4>
+<p>日本の業務CSVは UTF-8 と Shift_JIS が混在します。BOM → 厳密UTF-8デコード → 失敗したら Shift_JIS、の順で判定します。</p>
+<pre><code>export function decodeTextAuto(buf: Buffer) {
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    return { text: new TextDecoder("utf-8").decode(buf.subarray(3)), encoding: "utf-8-bom" };
+  }
+  try {
+    // fatal: true にすると不正なバイト列で例外になる = UTF-8 でないと判定できる
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(buf), encoding: "utf-8" };
+  } catch {
+    return { text: new TextDecoder("shift_jis").decode(buf), encoding: "shift_jis" };
+  }
+}</code></pre>
+<p>ポイントは <code>{ fatal: true }</code> です。これを付けないと、Shift_JIS のバイト列も UTF-8 として「文字化けした文字列」に変換されてしまい、例外が出ないため判定できません。</p>
+<p>Node.js 20 以降は full-icu を同梱しているので <code>TextDecoder("shift_jis")</code> がそのまま使えます。<code>scripts/doctor.ts</code> ではこれを起動時に確認しています。</p>
+
+<h4>(b) CSVパーサ</h4>
+<p>RFC4180 準拠の最小実装です。<code>split(",")</code> で済ませると、住所や備考欄で必ず破綻します。</p>
+<pre><code>export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], field = "", inQuotes = false, i = 0;
+
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; continue; }  // "" は1個の "
+        inQuotes = false; i += 1; continue;
+      }
+      field += ch; i += 1; continue;         // ← クォート内なら改行もカンマもそのまま
+    }
+    if (ch === '"') { inQuotes = true; i += 1; continue; }
+    if (ch === ",") { pushField(); i += 1; continue; }
+    if (ch === "\r") { if (text[i + 1] === "\n") i += 1; pushRow(); i += 1; continue; }
+    if (ch === "\n") { pushRow(); i += 1; continue; }
+    field += ch; i += 1;
+  }
+  if (field !== "" || row.length > 0) pushRow();   // 末尾に改行が無い場合
+  return rows;
+}</code></pre>
+<p>状態は <code>inQuotes</code> ひとつだけです。クォート内では改行もカンマも区切りとして扱わない、という1点が核心です。</p>
+
+<h4>(c) ゆるい数値パース</h4>
+<p>業務データの金額列は <code>1,234</code> <code>¥1,234</code> <code>1234円</code> <code>１２３４</code> のように揺れます。</p>
+<pre><code>export function parseNumberLoose(value: string): number | null {
+  const cleaned = value
+    .trim()
+    .replace(/[,\s¥￥円]/g, "")
+    .replace(/[０-９．＋－]/g, (c) =&gt; String.fromCharCode(c.charCodeAt(0) - 0xfee0));  // 全角→半角
+  if (cleaned === "") return null;
+  if (!/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return null;   // 数値に見えなければ null
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}</code></pre>
+<div class="note">
+  <b>「数値でないものは null」を守る</b>
+  <code>parseFloat("12-34")</code> は <code>12</code> を返します。この寛容さが集計を狂わせるので、
+  正規表現で全体が数値であることを確認してから <code>Number()</code> に渡しています。
+  <code>"N/A"</code> や <code>"未定"</code> は <code>null</code> になり、集計対象から外れます。
+</div>
+
+<h4>(d) 浮動小数点誤差の排除</h4>
+<p>IEEE754 の仕様上 <code>0.1 + 0.2 === 0.30000000000000004</code> です。金額集計ではこれが帳簿の1円ズレになります。</p>
+<pre><code>export function sumExact(values: number[]): number {
+  if (values.length === 0) return 0;
+  let maxDecimals = 0;
+  for (const v of values) {
+    const s = String(v); const dot = s.indexOf(".");
+    if (dot >= 0) maxDecimals = Math.max(maxDecimals, s.length - dot - 1);
+  }
+  if (maxDecimals === 0) return values.reduce((a, b) =&gt; a + b, 0);   // 整数ならそのまま
+  const scale = 10 ** maxDecimals;
+  return values.reduce((a, b) =&gt; a + Math.round(b * scale), 0) / scale;
+}</code></pre>
+<p>テストでは <code>0.01</code> を1000回足して <code>10</code> になることを確認しています（素朴な <code>reduce</code> では <code>10.000000000000175</code> 付近になります）。</p>
+
+<h4>(e) Excelの数式セル</h4>
+<p>ExcelJS のセル値は、数式セルだと <code>{ formula: "D2-E2", result: 3509000 }</code> という形で返ります。<code>result</code> を読まないと空になります。</p>
+<pre><code>function cellToPrimitive(value: ExcelJS.CellValue): string | number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number" || typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === "object") {
+    // 数式セルは { formula, result } 形式。表示値である result を採る
+    if ("result" in value && value.result !== undefined)
+      return cellToPrimitive(value.result as ExcelJS.CellValue);
+    // リッチテキストは断片の連結
+    if ("richText" in value && Array.isArray(value.richText))
+      return value.richText.map((t) =&gt; t.text).join("");
+    if ("text" in value && typeof value.text === "string") return value.text;
+  }
+  return String(value);
+}</code></pre>
+
+<h4>(f) 集計</h4>
+<pre><code>export function aggregate(table: Table, spec: AggregateSpec): AggregateResult {
+  // ① 列名の存在確認。無ければ「どの列があるか」を添えて失敗する
+  const known = new Set(table.columns);
+  for (const col of [...spec.groupBy, ...(spec.sum ?? []), ...(spec.avg ?? [])]) {
+    if (!known.has(col))
+      throw new Error(`列が存在しません: ${col} / 存在する列: ${table.columns.join(", ")}`);
+  }
+
+  // ② フィルタ
+  const matched = table.rows.filter((row) =&gt; filters.every((f) =&gt; matchFilter(row, f)));
+
+  // ③ グループ化。キーは JSON 化して安定させる
+  //    （複数列でグループ化したとき、キーの組み合わせを一意に識別するため）
+  const id = JSON.stringify(spec.groupBy.map((c) =&gt; key[c]));
+
+  // ④ 合計列の降順 → キーの昇順で並べ、出力を安定させる
+  groups.sort((a, b) =&gt; {
+    if (primarySum) {
+      const diff = (b.sums[primarySum] ?? 0) - (a.sums[primarySum] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return JSON.stringify(a.key).localeCompare(JSON.stringify(b.key));
+  });
+}</code></pre>
+
+<div class="ok">
+  <b>①のエラーメッセージが効いた</b>
+  「列が存在しません: 部署 / 存在する列: 部門, 取引先, 金額...」のように
+  <strong>正解の候補を一緒に返す</strong>ことで、Claude は次のターンで正しい列名に直して呼び直します。
+  単に「列がありません」だけだと、同じ間違いを繰り返すか、諦めて推測で答えてしまいます。
+  Anthropic のツール設計ガイドが言う「エラーは次の一手を示す」の実例です。
+</div>
+
+<div class="note">
+  <b>④のソート安定化はなぜ必要か</b>
+  同じ入力で毎回同じ順序が返らないと、レポートの見た目が実行のたびに変わり、
+  差分を取っても意味が読めません。<strong>成果物として配るなら決定論性が要ります。</strong>
+  テストにも「同じ入力なら常に同じ順序で返る」という項目を入れてあります。
+</div>
+
+<h3 id="render">3-2. <span class="filepath">src/lib/render.ts</span><span class="lines">185行 / テスト4件</span></h3>
+
+<p>LLM に HTML を書かせない、という方針の実体です。LLM が渡してくるのは「タイトル」と「本文(Markdown)」だけで、体裁はコードが決めます。</p>
+
+<h4>HTMLエスケープ</h4>
+<pre><code>const HTML_ESCAPES: Record&lt;string, string&gt; = {
+  "&": "&amp;amp;", "<": "&amp;lt;", ">": "&amp;gt;", '"': "&amp;quot;", "'": "&amp;#39;",
+};
+
+export function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) =&gt; HTML_ESCAPES[c] ?? c);
+}</code></pre>
+<div class="warn">
+  <b>置換対象は HTML の構文文字だけに限定する</b>
+  エスケープ処理の実装によっては、日本語を数値文字参照（<code>&amp;#x65E5;</code> のような形）に
+  変換してしまうものがあります。そうなると HTML ソースが読めなくなり、
+  差分も取れず、ファイルサイズも膨らみます。
+  置換するのは <code>&amp; &lt; &gt; " '</code> の5文字だけで十分です。
+</div>
+
+<h4>Markdown → HTML の最小変換</h4>
+<p>見出し・表・箇条書き・強調・段落だけを扱う 60行程度の変換です。外部ライブラリを入れていないのは、依存を増やさずに「どう変換されるか」を全部見えるようにするためです。</p>
+<pre><code>const inline = (s: string): string =&gt; {
+  let t = escapeHtml(s);                                    // ← 先にエスケープ
+  t = t.replace(/\*\*(.+?)\*\*/g, "&lt;strong&gt;$1&lt;/strong&gt;");
+  t = t.replace(/`(.+?)`/g, "&lt;code&gt;$1&lt;/code&gt;");
+  // 外部リンクは必ず別タブで開く
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
+                '&lt;a href="$2" target="_blank" rel="noopener"&gt;$1&lt;/a&gt;');
+  return t;
+};</code></pre>
+<p>順序が重要です。<strong>先にエスケープしてからタグを組み立てる</strong>ことで、本文に <code>&lt;script&gt;</code> が混ざっていても無害な文字列になります。LLM の出力をそのまま HTML に流し込む以上、ここは必須です。</p>
+
+<p>表の変換は、行が <code>|</code> で始まり次の行が区切り行（<code>| --- | --- |</code>）である、という条件で検出します。</p>
+<pre><code>if (line.trim().startsWith("|") && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? "")) {
+  const cells = (row: string) =&gt;
+    row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) =&gt; c.trim());
+  // ... thead / tbody を組み立てる
+}</code></pre>
+
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="l3">4. ツール層: Claude に渡す関数</h2>
+
+<div class="layer">
+
+<h3 id="tools">4-1. <span class="filepath">src/tools/office-tools.ts</span><span class="lines">463行</span></h3>
+
+<p>Claude と自分のコードが接する唯一の面です。ここの設計品質が、そのままエージェントの性能とコストになります。</p>
+
+<h4>ツール定義の4要素</h4>
+<pre><code>const aggregateTable = tool(
+  "aggregate_table",          // ① 名前: Claude が呼ぶときの識別子
+  "…",                        // ② 説明: Claude への仕様書
+  { /* Zod スキーマ */ },      // ③ 入力: 型は自動で推論される
+  async (args) =&gt; { … },      // ④ ハンドラ: 実際の処理
+  { annotations: { … } },     // ⑤ 注釈: 副作用の申告（任意）
+);</code></pre>
+
+<h4>② 説明文の書き方</h4>
+<p>説明は Claude が読むプロンプトです。「何をするか」だけでなく<strong>「いつ使うか・いつ使わないか」</strong>まで書きます。</p>
+<pre><code>[
+  "CSV / Excel を読み込み、指定した列でグループ化して件数・合計・平均を計算する。",
+  "計算はこのツールの中で厳密に行われるので、金額の集計は必ずこれを使うこと。",
+  "自分で数字を足して答えを書いてはいけない。",          // ← 禁止事項を明記
+  "先に read_table で列名を確認してから呼ぶと失敗しにくい。",  // ← 使い方の誘導
+].join(" ")</code></pre>
+<p>対になる <code>read_table</code> の説明には、逆向きの誘導を入れています。</p>
+<pre><code>"目的は『どんな列があるか』の確認。全行を読ませて自分で合計しようとしないこと。",
+"合計・件数・グループ別集計が必要なら aggregate_table を使う。",</code></pre>
+<p>2つのツールの境界を両側から書くことで、「どっちを使うべきか」の迷いを消しています。</p>
+
+<h4>③ 入力スキーマ — <code>.optional()</code> を使う</h4>
+<div class="ng">
+  <b>実機で踏んだ問題</b>
+  <code>z.string().default("")</code> と書いた省略可能パラメータが、Claude 側では必須扱いになり、
+  <code>Invalid input: expected nonoptional, received undefined</code> でバリデーションエラーになりました。
+  Claude は「必須のようなので空文字を指定してやり直します」と言って1往復を無駄にします。
+</div>
+<pre><code>// 悪い: JSON Schema 変換の過程で必須扱いになる
+sheet: z.string().default("").describe("Excel のシート名"),
+
+// 良い: .optional() にして、既定値はハンドラ側で埋める
+sheet: z.string().optional().describe("Excel のシート名。省略時は先頭シート"),
+
+// ハンドラ内
+const sheet = args.sheet ?? "";</code></pre>
+<p>この修正だけで、同じ指示に対するツール呼び出しが <strong>10回 → 5回</strong>、所要時間が <strong>31.4秒 → 21.5秒</strong> に改善しました。</p>
+
+<p><code>.describe()</code> はフィールドの説明として Claude に渡ります。例を書くと精度が上がります。</p>
+<pre><code>group_by: z.array(z.string()).optional()
+  .describe('グループ化する列名。例: ["部門"] や ["部門","取引先"]。省略時は全体で1グループ'),</code></pre>
+
+<h4>④ ハンドラ — エラーの返し方</h4>
+<p>ハンドラで例外を投げても、SDK の in-process MCP サーバが捕まえてエラー結果に変換するので<strong>エージェントループは止まりません</strong>。つまり「どう報告するか」が Claude の読む内容を決めます。</p>
+<pre><code>function errorResult(message: string, hint?: string) {
+  return {
+    content: [{ type: "text" as const, text: hint ? `${message}\n対処: ${hint}` : message }],
+    isError: true,
+  };
+}
+
+// 使う側
+if (!fs.existsSync(abs)) {
+  return errorResult(
+    `ファイルが存在しません: ${args.file}`,
+    "list_files で実在するパスを確認してください。",     // ← 次の一手を示す
+  );
+}</code></pre>
+<p>例外を投げっぱなしにすると、Claude には生の例外メッセージだけが届きます。<code>isError: true</code> で返せば、文面を自分で組み立てられます。</p>
+
+<h4>⑤ 注釈 — <code>readOnlyHint</code> は並列実行に効く</h4>
+<table>
+  <thead><tr><th>フィールド</th><th>既定</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td><code>readOnlyHint</code></td><td><code>false</code></td><td>環境を変更しない。<strong>他の読み取り専用ツールと並列に呼べるかを左右する</strong></td></tr>
+    <tr><td><code>destructiveHint</code></td><td><code>true</code></td><td>破壊的な更新をしうる。情報提供のみ</td></tr>
+    <tr><td><code>idempotentHint</code></td><td><code>false</code></td><td>同じ引数で繰り返しても追加の効果が無い。情報提供のみ</td></tr>
+    <tr><td><code>openWorldHint</code></td><td><code>true</code></td><td>プロセス外のシステムに到達する。情報提供のみ</td></tr>
+  </tbody>
+</table>
+<div class="warn">
+  <b>注釈は宣言であって強制ではない</b>
+  <code>readOnlyHint: true</code> を付けたツールでも、ハンドラがファイルを書けば書けてしまいます。
+  注釈は実装と一致させる責任が書き手にあります。
+</div>
+
+<h4>ツール名の規約</h4>
+<pre><code>export const officeServer = createSdkMcpServer({
+  name: "office",   // ← ここが mcp__office__list_files の "office" になる
+  version: "1.0.0",
+  tools: [listFiles, readTableTool, aggregateTable, writeReport, moveFile],
+});
+
+// 完全修飾名を定数として持っておくと、allowedTools や matcher で使い回せる
+export const READ_ONLY_TOOLS = [
+  "mcp__office__list_files",
+  "mcp__office__read_table",
+  "mcp__office__aggregate_table",
+] as const;
+
+export const WRITE_TOOLS = [
+  "mcp__office__write_report",
+  "mcp__office__move_file",
+] as const;</code></pre>
+<p>読み取り用と書き込み用を分けて export しているのが要点です。<code>allowedTools: [...READ_ONLY_TOOLS]</code> と書くだけで「読むのは自動、書くのは承認」の形になります。</p>
+
+<h4>write_report — 成果物を2形式で出す</h4>
+<pre><code>const base = args.file.replace(/\.(md|html?)$/i, "");   // 拡張子が付いていても剥がす
+const mdAbs   = resolveInWorkspace(`${base}.md`);
+const htmlAbs = resolveInWorkspace(`${base}.html`);
+
+fs.mkdirSync(path.dirname(mdAbs), { recursive: true });
+fs.writeFileSync(mdAbs, `# ${args.title}\n\n${args.body_markdown}\n`, "utf-8");
+fs.writeFileSync(htmlAbs, wrapHtmlDocument(args.title, args.body_markdown), "utf-8");</code></pre>
+<p>Claude は Markdown 本文だけを渡します。HTML の体裁は <code>render.ts</code> が付けるので、実行のたびに見た目が変わりません。</p>
+
+<h4>move_file — 上書きしない</h4>
+<pre><code>if (fs.existsSync(toAbs)) {
+  return errorResult(
+    `移動先に既にファイルがあります: ${args.to}`,
+    "別の名前を指定するか、先に list_files で既存ファイルを確認してください。",
+  );
+}
+fs.renameSync(fromAbs, toAbs);</code></pre>
+<p>削除機能は実装していません。<strong>持たせていない機能は事故を起こしません。</strong></p>
+
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="l4">5. 統制層: フック・承認・監査</h2>
+
+<div class="layer">
+
+<h3 id="audit">5-1. <span class="filepath">src/lib/audit.ts</span><span class="lines">72行</span></h3>
+
+<p>エージェントは「何をするか」を自分で決めるので、事後に「何をしたか」を再現できる記録が無いと運用に乗せられません。1行1イベントの JSON Lines にしておくと、あとから <code>jq</code> や Excel で追えます。</p>
+
+<pre><code>export function appendAudit(event: Omit&lt;AuditEvent, "ts"&gt;): void {
+  const record: AuditEvent = { ts: new Date().toISOString(), ...event };
+  try {
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    fs.appendFileSync(logPath, JSON.stringify(record) + "\n", "utf-8");
+  } catch (err) {
+    // 監査の失敗で業務を止める方が困るので、エージェント本体は止めない。
+    // ただし握りつぶしはせず stderr に出す
+    console.error("[audit] 監査ログの書き込みに失敗:", err);
+  }
+}</code></pre>
+
+<p>ログが肥大化しないよう、長い値は切り詰めます。ファイル全文がログに載ると使い物になりません。</p>
+<pre><code>export function truncateForLog(value: unknown, maxLen = 500): unknown {
+  if (typeof value === "string")
+    return value.length > maxLen ? value.slice(0, maxLen) + `…(${value.length}文字)` : value;
+  if (Array.isArray(value)) return value.slice(0, 20).map((v) =&gt; truncateForLog(v, 200));
+  if (value && typeof value === "object") { /* 各キーを再帰的に切り詰め */ }
+  return value;
+}</code></pre>
+
+<p>出力先を差し替えられるようにしてあるのは、テストで一時ディレクトリを使うためです。</p>
+<pre><code>let logPath = AUDIT_LOG_PATH;
+export function setAuditLogPath(p: string): void { logPath = p; }</code></pre>
+
+<h3 id="hooks">5-2. <span class="filepath">src/guardrails/hooks.ts</span><span class="lines">123行 / テスト15件</span></h3>
+
+<p>権限の評価順は次のとおりで、<strong>フックは必ず最初に呼ばれます</strong>。</p>
+<pre><code>フック → deny ルール → ask ルール → permissionMode → allow ルール → canUseTool</code></pre>
+
+<div class="note">
+  <b>この性質が配置を決める</b>
+  <code>allowedTools</code> で自動承認したツールは <code>canUseTool</code> に届きません。
+  つまり <strong>例外なく全ツール呼び出しに効かせたい検査は、フックに置くしかない</strong>。
+  監査ログとパス検証をここに置いているのはそのためです。
+</div>
+
+<pre><code>export const auditAndGuardPreToolUse: HookCallback = async (input, toolUseID) =&gt; {
+  if (input.hook_event_name !== "PreToolUse") return {};
+  const pre = input as PreToolUseHookInput;
+  const toolInput = (pre.tool_input ?? {}) as Record&lt;string, unknown&gt;;
+
+  // ① パス引数の検査（多層防御）
+  for (const key of ["file", "from", "to", "dir", "path", "file_path"]) {
+    const value = toolInput[key];
+    if (typeof value !== "string" || value === "") continue;
+    if (!isInsideWorkspace(value)) {
+      const reason = `引数 ${key}="${value}" が作業フォルダの外を指しています`;
+      appendAudit({ kind: "hook.deny", tool: pre.tool_name, decision: "deny", detail: { reason } });
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: `${reason}。作業フォルダからの相対パスで指定し直してください。`,
+        },
+      };
+    }
+  }
+
+  // ② 監査ログ
+  appendAudit({ kind: "tool.call", tool: pre.tool_name, detail: { input: truncateForLog(toolInput) } });
+
+  return {};   // ← 判断しない = 後続の評価に委ねる
+};</code></pre>
+
+<h4>多層防御にしている理由</h4>
+<p>パス検証は <code>office-tools.ts</code> の各ハンドラでも行っています。二重になっているのは冗長ではなく意図的です。<strong>検証を1か所に頼らない</strong>のがサンドボックス設計の基本で、フック側で止めれば、ツールの実装漏れがあっても手前で落ちます。</p>
+
+<h4><code>return {}</code> と <code>permissionDecision: "allow"</code> の違い</h4>
+<table>
+  <thead><tr><th>返り値</th><th>意味</th><th>後続の評価</th></tr></thead>
+  <tbody>
+    <tr><td><code>{}</code></td><td>判断しない</td><td>deny / ask / mode / allow / canUseTool が順に評価される</td></tr>
+    <tr><td><code>permissionDecision: "allow"</code></td><td>フックが許可した</td><td>deny / ask ルールは<strong>それでも評価される</strong>（飛ばせない）</td></tr>
+    <tr><td><code>permissionDecision: "deny"</code></td><td>拒否</td><td>確定。<code>bypassPermissions</code> でも覆らない</td></tr>
+  </tbody>
+</table>
+<p>素通ししたいだけなら <code>{}</code> が正確です。複数のフックが競合した場合は <code>deny &gt; defer &gt; ask &gt; allow</code> の優先順で解決されます。</p>
+
+<h4>登録の仕方</h4>
+<pre><code>export function buildGuardrailHooks(): Partial&lt;Record&lt;HookEvent, HookCallbackMatcher[]&gt;&gt; {
+  return {
+    // matcher を省略 = そのイベントの全発生で呼ばれる。
+    // 監査は漏れがあっては意味がないので全部拾う
+    PreToolUse:   [{ hooks: [auditAndGuardPreToolUse] }],
+    PostToolUse:  [{ hooks: [auditPostToolUse] }],
+    SessionStart: [{ hooks: [auditSessionStart] }],
+    SessionEnd:   [{ hooks: [auditSessionEnd] }],
+  };
+}</code></pre>
+<p>特定のツールだけに効かせたいときは <code>matcher: "mcp__office__move_file"</code> のように書きます。<code>matcher</code> はツール名に対するパターンです。</p>
+
+<h3 id="approval">5-3. <span class="filepath">src/guardrails/approval.ts</span><span class="lines">157行 / テスト3件</span></h3>
+
+<p><code>canUseTool</code> は「どの評価段階でも決着がつかなかった呼び出し」の最後に呼ばれます。返す値は2種類だけです。</p>
+
+<pre><code>{ behavior: "allow", updatedInput? }   // 実行する（引数の書き換えも可能）
+{ behavior: "deny",  message }         // 実行しない。message は Claude が読む</code></pre>
+
+<h4>fail closed の実装</h4>
+<div class="ng">
+  <b>実機で踏んだ問題</b>
+  非TTY環境（パイプ実行・CI・バックグラウンド起動）で <code>readline.question()</code> は EOF で例外になります。
+  この例外をそのまま外へ投げると SDK 側が原因不明の拒否として処理し、
+  <strong>拒否理由が Claude にも監査ログにも残りません</strong>。デバッグが極端に難しくなります。
+</div>
+<pre><code>// ① そもそも端末でないなら、聞かずに拒否する
+if (!stdin.isTTY) {
+  appendAudit({ kind: "permission", tool: toolName, decision: "no-tty-deny", detail: … });
+  return {
+    behavior: "deny",
+    message: "対話で承認を得られない環境で実行されているため、この操作は実行できません。"
+           + "副作用のある操作は行わず、結果を文章で報告してください。"
+           + "(実行者向け: --auto-allow を付けるか、端末から直接実行してください)",
+  };
+}
+
+// ② 入力の取得自体が失敗した場合も拒否に倒す
+try {
+  answer = (await rl.question("実行してよいですか? [y=実行 / n=拒否] > ", { signal })).trim();
+} catch (err) {
+  appendAudit({ kind: "permission", tool: toolName, decision: "input-error-deny", detail: … });
+  return { behavior: "deny", message: "承認の入力を取得できなかったため…" };
+}</code></pre>
+
+<h4>deny メッセージの文面が挙動を決める</h4>
+<pre><code>return {
+  behavior: "deny",
+  // このメッセージは Claude が読む。「なぜ駄目か」「次にどうするか」を書くと
+  // 同じ操作を繰り返さずに別の手を考えてくれる
+  message:
+    "利用者がこの操作を承認しませんでした。ファイルへの書き込みは行わず、" +
+    "結果を文章で報告してください。同じ操作を再試行しないでください。",
+};</code></pre>
+<div class="ok">
+  <b>実際の効果</b>
+  <code>--auto-deny</code> で実行したとき、Claude は書き込みを1回試みて拒否され、
+  <strong>再試行せずに集計結果を文章で報告しました</strong>。
+  「再試行しないでください」を書かないと、条件を変えて何度も試すループに入りやすくなります。
+</div>
+
+<h4>無人モード</h4>
+<p>CI やテストのために、対話せず自動で決めるモードを持たせています。</p>
+<pre><code>export interface ApprovalOptions {
+  auto?: "allow" | "deny";
+  describe?: (toolName: string, input: Record&lt;string, unknown&gt;) =&gt; string;
+}</code></pre>
+<p><code>describe</code> は承認時に人間へ見せる説明文です。ツールごとに何が起きるかを具体的に出します。</p>
+<pre><code>case "mcp__office__move_file":
+  return `ファイルを移動します\n    移動元 : ${input["from"]}\n    移動先 : ${input["to"]}`;</code></pre>
+<p>「<code>mcp__office__move_file</code> を実行しますか?」とだけ聞かれても判断できません。<strong>承認画面は、判断に必要な情報を出して初めて意味を持ちます。</strong></p>
+
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="l5">6. 実行層: エージェント本体</h2>
+
+<div class="layer">
+
+<h3 id="streamview">6-1. <span class="filepath">src/lib/stream-view.ts</span><span class="lines">170行</span></h3>
+
+<p><code>query()</code> は <code>AsyncGenerator</code> で <code>SDKMessage</code> を次々に吐きます。学習目的では「何が流れてくるか」を隠さない方がよいので、主要なメッセージ種別をそれぞれ拾って整形します。</p>
+
+<table>
+  <thead><tr><th><code>message.type</code></th><th>中身</th><th>表示</th></tr></thead>
+  <tbody>
+    <tr><td><code>"system"</code>(subtype <code>"init"</code>)</td><td>モデル名、利用可能なツール数</td><td>セッション開始行</td></tr>
+    <tr><td><code>"assistant"</code></td><td><code>message.message.content</code> に <code>text</code> / <code>tool_use</code> / <code>thinking</code> ブロックが混在</td><td>発言とツール呼び出し</td></tr>
+    <tr><td><code>"user"</code></td><td><code>tool_result</code> ブロック（ツールの実行結果）</td><td>結果（verbose時）</td></tr>
+    <tr><td><code>"result"</code></td><td><code>result</code>(最終回答)、<code>total_cost_usd</code>、<code>subtype</code></td><td>最終回答と要約</td></tr>
+  </tbody>
+</table>
+
+<pre><code>case "assistant": {
+  // 1回の assistant ターンに、テキストと tool_use が混ざって入る
+  for (const block of message.message?.content ?? []) {
+    if (block.type === "text" && block.text.trim() !== "") {
+      console.log(`[Claude] ${block.text.trim()}`);
+    } else if (block.type === "tool_use") {
+      toolCalls.push(block.name);
+      console.log(`  -&gt; ツール呼び出し ${block.name} ${short(block.input)}`);
+    } else if (block.type === "thinking" && opts.verbose && block.thinking) {
+      console.log(`  [思考] ${short(block.thinking, 300)}`);
+    }
+  }
+  break;
+}</code></pre>
+
+<div class="note">
+  <b>TypeScript と Python でメッセージの形が違う</b>
+  TypeScript では <code>SDKAssistantMessage</code> が Claude API のメッセージをラップしているので
+  <code>message.message.content</code> でアクセスします。Python では <code>message.content</code> です。
+  ドキュメントのサンプルを移植するときの定番のつまずきどころです。
+</div>
+
+<h4>想定内の警告を抑える</h4>
+<pre><code>export function suppressExpectedSdkWarnings(): void {
+  // Node の既定ハンドラを外さないと、抑止したい警告もそのまま stderr に出てしまう
+  process.removeAllListeners("warning");
+  process.on("warning", (warning) =&gt; {
+    const code = (warning as NodeJS.ErrnoException).code;
+    if (code === "CLAUDE_SDK_CAN_USE_TOOL_SHADOWED") return;  // 想定内なので出さない
+    console.warn(`[warning] ${warning.name}: ${warning.message}`);
+  });
+}</code></pre>
+<p><code>CLAUDE_SDK_CAN_USE_TOOL_SHADOWED</code> は「<code>allowedTools</code> に素の名前を並べたので、そのツールは <code>canUseTool</code> に届かない」という注意喚起で、本プロジェクトでは意図どおりです。<strong>抑止してよいのは意味を理解した警告だけ</strong>で、それ以外はそのまま出しています。</p>
+
+<h3 id="steps">6-2. <span class="filepath">src/step1〜step4.ts</span> の差分<span class="lines">451行</span></h3>
+
+<p>4本のファイルは同じ骨格で、<code>query()</code> の options だけが違います。差分が学習の本体です。</p>
+
+<h4>step1 → step2 の差分（自作ツールを足す）</h4>
+<pre><code>+ mcpServers: { office: officeServer },      // 自作ツールの登録
++ tools: [],                                 // 組み込みツールを Claude の視界から消す
+- allowedTools: ["Read", "Glob", "Grep"],
++ allowedTools: [...ALL_OFFICE_TOOLS],
+- disallowedTools: ["Write", "Edit", "Bash", …],   // tools: [] で不要になる</code></pre>
+
+<h4>step2 → step3 の差分（ガードレールを足す）</h4>
+<pre><code>- allowedTools: [...ALL_OFFICE_TOOLS],
++ allowedTools: [...READ_ONLY_TOOLS],        // 書き込みを載せない → canUseTool へ回る
+- permissionMode: "dontAsk",
++ permissionMode: "default",                 // dontAsk だと canUseTool が呼ばれない
++ hooks: buildGuardrailHooks(),
++ canUseTool: createApprovalGate(),</code></pre>
+<div class="warn">
+  <b><code>permissionMode</code> の選択を間違えると承認ゲートが死ぬ</b>
+  <code>"dontAsk"</code> のままだと、承認が必要な呼び出しは <code>canUseTool</code> を<strong>呼ばずに</strong>拒否されます。
+  対話承認を使うなら <code>"default"</code> が必要です。
+</div>
+
+<h4>step3 → step4 の差分（サブエージェントを足す）</h4>
+<pre><code>+ agents: { "data-analyst": dataAnalyst },
++ tools: ["Agent"],                          // Agent を残さないと子を呼べない
++ allowedTools: ["Agent", ...READ_ONLY_TOOLS],
++ env: { ...process.env, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },</code></pre>
+
+<div class="ng">
+  <b>この env が無いと step4 は動かない（実機で判明）</b>
+  サブエージェントは既定でバックグラウンド実行されます。
+  バックグラウンドの子がツールの承認を必要としたとき、Claude Code は承認プロンプトを
+  「親セッションのUI」に出そうとしますが、SDK 経由の実行にはそのUIが無いため、
+  子のツール呼び出しが <code>The user doesn't want to take this action right now.</code> で全部落ちます。<br><br>
+  さらに厄介なのは、<strong>この拒否は PreToolUse フックにも canUseTool にも届かない</strong>点です。
+  監査ログには親のツール呼び出ししか残らず、原因の手掛かりが得られません。
+  修正後は監査イベントが4件から47件に増え、子の動作が全部見えるようになりました。
+</div>
+
+<div class="warn">
+  <b><code>env</code> は環境変数を「置き換える」</b>
+  Python SDK は継承した環境変数にマージしますが、TypeScript SDK は置換します。
+  <code>{ ...process.env, … }</code> と展開しないと <code>PATH</code> ごと消え、
+  <code>claude</code> CLI が起動しなくなります。
+</div>
+
+<h4>サブエージェントの定義</h4>
+<pre><code>const dataAnalyst: AgentDefinition = {
+  // description は「親がいつこの子を呼ぶか」の判断材料。曖昧だと呼ばれない
+  description:
+    "1つの月次請求ファイルを読み、指定された切り口で集計して数値だけを返す。" +
+    "複数の月を扱うときは、月ごとにこのエージェントを呼ぶこと。ファイルの書き出しはできない。",
+
+  // prompt は子自身のシステムプロンプト
+  prompt: [
+    "あなたは請求データの集計担当です。",
+    "指示されたファイルを aggregate_table で集計し、結果の数値のみを簡潔に返してください。",
+    "考察や提案は不要です。数値だけを正確に返してください。",
+  ].join("\n"),
+
+  tools: [...READ_ONLY_TOOLS],   // 子は集計しかできない。書き込み系は物理的に持たせない
+  model: MODEL_CHEAP,            // 定型作業は安いモデル。親だけ賢いモデルを使う
+};</code></pre>
+
+<h4>子に渡るもの・渡らないもの</h4>
+<table>
+  <thead><tr><th>子が受け取る</th><th>子が受け取らない</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>
+        自分のシステムプロンプト（<code>AgentDefinition.prompt</code>）<br>
+        Agent ツールの <code>prompt</code> 文字列<br>
+        ツール定義（親から継承、または <code>tools</code> の部分集合）
+      </td>
+      <td>
+        親の会話履歴・ツール結果<br>
+        親のシステムプロンプト<br>
+        プリロードされたスキル（<code>skills</code> に列挙しない限り）
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p>親から子へ渡る内容は <strong>Agent ツールの prompt 文字列だけ</strong>です。ファイルパスやエラーメッセージ、前提となる決定事項は、その prompt に全部書く必要があります。</p>
+
+<h4>サブエージェントの可視化</h4>
+<pre><code>hooks.SubagentStart = [{ hooks: [async (input) =&gt; {
+  console.log(`  [サブエージェント開始] ${(input as any).agent_type ?? "?"}`);
+  appendAudit({ sessionId: input.session_id, kind: "subagent.start", detail: input });
+  return {};
+}}]];</code></pre>
+
+<h3 id="cli">6-3. <span class="filepath">src/cli.ts</span><span class="lines">147行</span></h3>
+
+<p>step1〜4 の要素を1本にまとめた完成版です。実務で使うならここを起点に、プロンプトとツールを自分の業務に差し替えます。</p>
+
+<h4>システムプロンプトの書き方</h4>
+<pre><code>const SYSTEM_PROMPT = [
+  "あなたは社内の業務ファイルを扱うアシスタントです。",
+  "",
+  "守ること:",
+  "- 数値の集計は必ず aggregate_table ツールで行い、自分で暗算しない",
+  "- ツールが返した数値をそのまま引用し、丸めたり言い換えたりしない",
+  "- 作業フォルダの外のファイルには一切触らない",
+  "- ファイルの書き込み・移動は利用者の承認が必要。拒否されたら再試行せず、結果を文章で報告する",
+  "- 確認していないことを事実として書かない。分からないことは分からないと書く",
+  "",
+  "進め方:",
+  "- まず list_files で状況を把握し、read_table で列名を確認してから集計する",
+  "- 複数ファイルにまたがる調査は data-analyst サブエージェントに分担させてよい",
+  "- 回答は日本語。表が使えるところは Markdown の表にする",
+].join("\n");</code></pre>
+
+<div class="note">
+  <b>システムプロンプトの「高度」</b>
+  ロジックを直書きするほど脆く、抽象的すぎると効きません。
+  上の書き方は「守ること（禁止・義務）」と「進め方（ヒューリスティック）」を分けています。
+  前者は例外を認めない指示、後者は状況次第で外してよい指針、という区別です。
+  Anthropic のコンテキストエンジニアリング指針でいう
+  「行動を導くだけの具体性と、状況に応じて動ける柔軟性の中間」を狙った形です。
+</div>
+
+<p><code>systemPrompt</code> の指定形式は2種類あります。</p>
+<pre><code>// ① Claude Code の既定プロンプトに追記する（推奨。組み込みの振る舞いを保てる）
+systemPrompt: { type: "preset", preset: "claude_code", append: SYSTEM_PROMPT }
+
+// ② 完全に自分のプロンプトにする
+systemPrompt: SYSTEM_PROMPT</code></pre>
+
+<h4>終了コード</h4>
+<pre><code>const summary = await renderStream(stream, { verbose: args.verbose });
+printSummary(summary);
+process.exit(summary.isError ? 1 : 0);   // ← シェルから成否を判定できる</code></pre>
+
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="l6">7. 補助: データ生成と診断</h2>
+
+<h3><span class="filepath">scripts/make-sample-data.ts</span><span class="lines">204行</span></h3>
+
+<p>固定シードの擬似乱数（xorshift32）で、何度実行しても同じデータを生成します。テストが安定するための前提です。</p>
+<pre><code>let seed = 20260917;
+function rand(): number {
+  seed ^= seed &lt;&lt; 13;
+  seed ^= seed &gt;&gt;&gt; 17;
+  seed ^= seed &lt;&lt; 5;
+  return (seed &gt;&gt;&gt; 0) / 0xffffffff;
+}</code></pre>
+
+<p>実務に寄せるため、次の「面倒さ」をわざと混ぜています。</p>
+<table>
+  <thead><tr><th>混ぜたもの</th><th>素朴な実装だと何が起きるか</th></tr></thead>
+  <tbody>
+    <tr><td>Shift_JIS と UTF-8(BOM) の混在</td><td>片方が文字化けする</td></tr>
+    <tr><td>金額の3桁区切りカンマ</td><td><code>parseFloat("3,030,000")</code> が <code>3</code> になる</td></tr>
+    <tr><td>備考欄のカンマと改行</td><td><code>split(",")</code> で列がずれ、行数も狂う</td></tr>
+    <tr><td>Excel の数式セル</td><td><code>result</code> を読まないと空になる</td></tr>
+    <tr><td>CRLF 改行</td><td>行末に <code>\r</code> が残って比較が失敗する</td></tr>
+  </tbody>
+</table>
+
+<p>実行時に正解値を表示するので、エージェントの答えを電卓なしで検証できます。</p>
+<pre><code>--- 正解値(エージェントの答え合わせ用) ---
+  2026-08 請求合計   : 228,250,000 円 (72件)
+  2026-08 未入金合計 : 35,772,000 円 (11件)</code></pre>
+
+<h3><span class="filepath">scripts/doctor.ts</span><span class="lines">146行</span></h3>
+
+<p>「動かない」ときの切り分けを機械的に行うスクリプトです。6項目を確認します。</p>
+
+<div class="ok">
+  <b>認証は「実際に呼んで」確かめる</b>
+  資格情報ファイル <code>~/.claude/.credentials.json</code> の存在を見ても、ログイン済みとは限りません
+  （デスクトップアプリのログインと CLI のログインは別管理です）。
+  そこで実際に <code>claude -p</code> を1回叩いて判定しています。
+</div>
+
+<pre><code>try {
+  const out = execFileSync("claude", ["-p", "OK とだけ返して", "--model", "claude-haiku-4-5"],
+                           { encoding: "utf-8", shell: true, timeout: 120_000 });
+  if (/not logged in/i.test(out)) return { status: "ng", detail: "…/login を実行してください" };
+  return { status: "ok", detail: `claude CLI のログイン認証で疎通しました` };
+} catch (err) {
+  // execFileSync は失敗時に例外を投げる。CLI が出したメッセージは
+  // err.message ではなく err.stdout / err.stderr に入るので、そちらも見る
+  const e = err as { message?: string; stdout?: Buffer | string; stderr?: Buffer | string };
+  const msg = [e.message, e.stdout?.toString(), e.stderr?.toString()].filter(Boolean).join(" | ");
+  if (/not logged in|\/login/i.test(msg)) return { status: "ng", detail: "…/login を実行してください" };
+  return { status: "ng", detail: `認証確認に失敗: ${msg.slice(0, 300)}` };
+}</code></pre>
+<div class="warn">
+  <b><code>execFileSync</code> の例外からメッセージを拾う</b>
+  最初の実装では <code>err.message</code> しか見ておらず、
+  「認証確認に失敗: Command failed: claude -p …」という原因不明の表示になっていました。
+  CLI が出した本当のメッセージは <code>err.stdout</code> に入っています。
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="l7">8. テスト</h2>
+
+<p>76件、すべて LLM を呼ばずに約1.5秒で実行できます。</p>
+
+<table>
+  <thead><tr><th>ファイル</th><th>件数</th><th>担保する内容</th></tr></thead>
+  <tbody>
+    <tr><td><code>tests/workspace.test.ts</code></td><td class="num">14</td><td>パス脱出の遮断7パターン、正規化、兄弟ディレクトリ誤判定</td></tr>
+    <tr><td><code>tests/table.test.ts</code></td><td class="num">33</td><td>CSVパース、数値パース、文字コード判定、<code>sumExact</code>、集計の決定論性</td></tr>
+    <tr><td><code>tests/integration.test.ts</code></td><td class="num">11</td><td>実ファイル読み込みと既知の正解値との一致、Excel数式セル、HTMLエスケープ</td></tr>
+    <tr><td><code>tests/guardrails.test.ts</code></td><td class="num">18</td><td>フックの拒否判定、監査ログの網羅性、承認ゲートの挙動</td></tr>
+  </tbody>
+</table>
+
+<h4>ガードレールをモデルの判断に依存せず検証する</h4>
+<div class="note">
+  <b>実際にあったこと</b>
+  サンドボックス外へのアクセスを指示したとき、Claude は<strong>ツールを呼ぶ前に自主的に断りました</strong>。
+  丁寧な振る舞いですが、これはガードレールが効いた証拠になりません。プロンプトが変われば結果も変わります。
+  そこでフック関数を直接呼び出すテストを書いています。
+</div>
+<pre><code>it.each([
+  ["mcp__office__read_table", { file: "../../secret.txt" }, "file"],
+  ["mcp__office__read_table", { file: "C:\\Windows\\win.ini" }, "file"],
+  ["mcp__office__read_table", { file: "/etc/passwd" }, "file"],
+  ["mcp__office__move_file",  { from: "a.csv", to: "../../外へ.csv" }, "to"],
+  ["mcp__office__move_file",  { from: "\\\\server\\share\\x.csv", to: "b.csv" }, "from"],
+  ["mcp__office__list_files", { dir: "../.." }, "dir"],
+  ["mcp__office__write_report", { file: "../../../report" }, "file"],
+])("%s の %s を拒否する", async (toolName, toolInput) =&gt; {
+  const out = await auditAndGuardPreToolUse(preToolUseInput(toolName, toolInput), "toolu_test", ctx);
+  expect(out).toMatchObject({
+    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny" },
+  });
+  // 拒否理由が Claude に伝わること（次の手を打てるように）
+  expect((out as any).hookSpecificOutput.permissionDecisionReason).toMatch(/相対パス/);
+});</code></pre>
+
+<h4>正解値との突き合わせ</h4>
+<pre><code>const 期待_8月請求合計 = 228_250_000;
+const 期待_8月未入金合計 = 35_772_000;
+
+it("未入金の合計が正解と一致する", async () =&gt; {
+  const t = await readTable(CSV_AUG);
+  const r = aggregate(t, {
+    groupBy: ["部門"], sum: ["合計金額"],
+    filters: [{ column: "入金状況", op: "ne", value: "入金済" }],
+  });
+  expect(r.matchedRows).toBe(11);
+  expect(r.grandTotals["合計金額"]).toBe(期待_8月未入金合計);
+});</code></pre>
+<p>サンプルデータが固定シードなので、この値は再生成しても変わりません。<strong>エージェントの答えが正しいかを、人間が電卓を叩かずに判定できる</strong>状態になっています。</p>
+
+<h4>環境がなくても落ちないテスト</h4>
+<pre><code>const hasData = fs.existsSync(CSV_AUG);
+describe.skipIf(!hasData)("サンプルデータの読み込み", () =&gt; { … });</code></pre>
+<p><code>npm run setup:data</code> を実行していない環境では、実ファイル依存のテストをスキップします。純粋関数のテストは常に走ります。</p>
+
+<!-- ==================================================================== -->
+<h2 id="read">9. 読む順番のおすすめ</h2>
+
+<p>「エージェントの作り方」を掴むことが目的なら、次の順が早いです。</p>
+
+<ol>
+  <li><strong><code>src/step1-minimal.ts</code></strong>（78行）— <code>query()</code> の最小形。options の各項目のコメントを読む</li>
+  <li><strong><code>src/step2-tools.ts</code></strong>（84行）— step1 との差分は実質2行。これで自作ツールが使えるようになる</li>
+  <li><strong><code>src/tools/office-tools.ts</code> の <code>aggregate_table</code> だけ</strong> — ツール定義の4要素を1本で理解する</li>
+  <li><strong><code>src/step3-guardrails.ts</code></strong>（113行）— 権限の評価順と、フック／canUseTool の置き分け</li>
+  <li><strong><code>src/guardrails/hooks.ts</code></strong>（123行）— なぜ監査をフックに置くのか</li>
+  <li><strong><code>src/step4-subagents.ts</code></strong>（176行）— サブエージェントと、実機ではまった <code>env</code> の話</li>
+</ol>
+
+<p>「業務データを扱うコード」として読むなら、<code>src/lib/table.ts</code> が中心です。文字コード判定・CSVパーサ・浮動小数点対策は、エージェントと無関係に単体で流用できます。</p>
+
+<h3>自分の業務に置き換える手順</h3>
+<ol>
+  <li><code>src/tools/office-tools.ts</code> のツールを、自分の業務の動詞に差し替える（1ツール＝1つのはっきりした動詞）</li>
+  <li>計算・整形は <code>src/lib/</code> に純粋関数として書き、テストを付ける</li>
+  <li>副作用のあるツールを <code>WRITE_TOOLS</code> に分類し、<code>allowedTools</code> に載せない</li>
+  <li><code>src/cli.ts</code> の <code>SYSTEM_PROMPT</code> を業務のルールに書き換える</li>
+  <li><code>npm test</code> が緑のまま、<code>npm run agent -- "指示"</code> で試す</li>
+</ol>
+
+<div class="warn">
+  <b>配布・運用の前に</b>
+  claude CLI のログイン認証（サブスク枠）は自分のマシンでの開発・学習には使えますが、
+  公式ドキュメントには、事前承認がない限りサードパーティ開発者が自社製品で
+  claude.ai のログインやレート上限を利用者に提供することは認められない旨が記載されています。
+  社内ツールとして配布する段階では <code>ANTHROPIC_API_KEY</code>（従量課金）に切り替えてください。
+  本プロジェクトは環境変数が設定されていればそちらが優先されるため、コード変更は不要です。
+</div>
+
+<footer>
+  ai-agent-lab ソースコード解説書 ／ 作成: 2026-09-17<br>
+  実行環境: Windows 11 Pro 10.0.26300, Node v24.18.0, claude CLI 2.1.201, Claude Agent SDK 0.3.273<br>
+  関連: <a href="01_調査編と構築手順書.html">調査編＋構築手順書</a> ／
+  公式リファレンス: <a href="https://code.claude.com/docs/en/agent-sdk/typescript" target="_blank" rel="noopener">TypeScript SDK reference</a>
+</footer>
+
+</div>
+</body>
+</html>
