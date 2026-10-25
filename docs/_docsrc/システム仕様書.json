@@ -1,0 +1,1151 @@
+{
+ "system": "ai-agent-lab 業務自動化エージェント",
+ "doc": "システム仕様書",
+ "subtitle": "Claude Agent SDK (TypeScript) で CSV / Excel を読んで集計しレポートを書き出す業務自動化エージェントを、4 段階に分けて組み立てる学習用 CLI",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "ai-agent-lab 1.0.0 (package.json)。@anthropic-ai/claude-agent-sdk 0.3.273"
+  ],
+  [
+   "動作環境",
+   "Windows 11 / Node.js 20 以上 (確認は 24.18.0)。Claude CLI のログインまたは ANTHROPIC_API_KEY"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "blocks": [
+      {
+       "p": "Claude Agent SDK を使った業務自動化エージェントの作り方を、4 段階の差分で学べるようにすること。題材は経理の請求データの集計とレポート作成である。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務・利用者・範囲",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "widths": [
+         "25mm",
+         ""
+        ],
+        "rows": [
+         [
+          "対象業務",
+          "請求明細 (CSV / Excel) の確認、部門別・取引先別の集計、未入金・月次比較レポートの作成、ファイル整理"
+         ],
+         [
+          "利用者",
+          "自分のマシンでエージェント構築を学ぶ開発者 (1 人)"
+         ],
+         [
+          "範囲内",
+          "4 段階のエージェント、完成版 CLI、自作ツール 5 本、フック、承認ゲート、サブエージェント、監査ログ、環境診断、サンプルデータ生成、テスト"
+         ],
+         [
+          "対象外",
+          "画面 (GUI)、データベース、複数利用者、ファイル削除、作業フォルダー外へのアクセス、Web 検索・コマンド実行ツール、常駐・定期実行"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "blocks": [
+      {
+       "ul": [
+        "SDK が claude CLI を子プロセスとして起動するため、claude CLI の導入と認証が必要。",
+        "計算は LLM にさせない (金額は aggregate_table が計算する)。",
+        "権限は「存在させない」が第一手 (disallowedTools / tools: [])。例外なく効かせたい検査はフックに置く。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns='http://www.w3.org/2000/svg' width='680' height='300' viewBox='0 0 680 300' font-family='Yu Gothic UI' font-size='12'>\n<rect x='10' y='10' width='200' height='120' rx='6' fill='#eef3fa' stroke='#7a93b8'/><text x='20' y='30' font-weight='bold'>CLI (Node.js / tsx)</text>\n<text x='20' y='52' font-size='11'>step1〜step4 / cli.ts</text><text x='20' y='70' font-size='11'>query({prompt, options})</text><text x='20' y='88' font-size='11'>renderStream (表示)</text><text x='20' y='106' font-size='11'>canUseTool (承認ゲート)</text><text x='20' y='122' font-size='11'>hooks (監査・パス検査)</text>\n<rect x='240' y='10' width='200' height='120' rx='6' fill='#eef7f2' stroke='#6f9e86'/><text x='250' y='30' font-weight='bold'>Claude Agent SDK</text>\n<text x='250' y='52' font-size='11'>claude CLI を子プロセス起動</text><text x='250' y='70' font-size='11'>エージェントループ</text><text x='250' y='88' font-size='11'>サブエージェント (Agent)</text><text x='250' y='106' font-size='11'>権限評価: フック→deny→ask</text><text x='250' y='122' font-size='11'>→mode→allow→canUseTool</text>\n<rect x='470' y='10' width='200' height='120' rx='6' fill='#fbf5ea' stroke='#b89a62'/><text x='480' y='30' font-weight='bold'>Anthropic (Claude)</text><text x='480' y='52' font-size='11'>CLI ログイン認証 または</text><text x='480' y='70' font-size='11'>ANTHROPIC_API_KEY</text><text x='480' y='88' font-size='11'>sonnet-5 (親) / haiku-4-5 (子)</text>\n<rect x='10' y='160' width='430' height='125' rx='6' fill='#f3f4f6' stroke='#8a929c'/><text x='20' y='180' font-weight='bold'>in-process MCP サーバー office (tools/office-tools.ts)</text>\n<text x='20' y='202' font-size='11'>list_files / read_table / aggregate_table (読み取り) / write_report / move_file (書き込み)</text>\n<text x='20' y='222' font-size='11'>lib/workspace.ts (境界検査) / lib/table.ts (CSV・Excel 読込と集計) / lib/render.ts (MD・HTML)</text><text x='20' y='242' font-size='11'>lib/audit.ts (JSONL) / config.ts (作業フォルダー・モデル・ターン上限)</text>\n<rect x='470' y='160' width='200' height='125' rx='6' fill='#fff' stroke='#8a929c'/><text x='480' y='180' font-weight='bold'>作業フォルダー</text><text x='480' y='202' font-size='11'>受信データ/ 未整理/</text><text x='480' y='222' font-size='11'>reports/*.md *.html</text><text x='480' y='242' font-size='11'>.audit/agent-audit.jsonl</text>\n<line x1='210' y1='70' x2='240' y2='70' stroke='#555'/><line x1='440' y1='70' x2='470' y2='70' stroke='#555'/><line x1='340' y1='130' x2='340' y2='160' stroke='#555'/><line x1='440' y1='222' x2='470' y2='222' stroke='#555'/></svg>",
+       "cap": "システム構成",
+       "desc": "CLI が SDK の query() を呼び、SDK が claude CLI を通して Claude と対話する。Claude が選んだ自作ツールは同じ Node プロセス内で実行され、作業フォルダーだけを読み書きする。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタック",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "名称",
+         "版 (package.json)"
+        ],
+        "widths": [
+         "35mm",
+         "70mm",
+         ""
+        ],
+        "rows": [
+         [
+          "言語",
+          "TypeScript (ESM、NodeNext、strict)",
+          "^7.0.2"
+         ],
+         [
+          "実行",
+          "Node.js / tsx",
+          ">=20.0.0 / ^4.23.13"
+         ],
+         [
+          "エージェント",
+          "@anthropic-ai/claude-agent-sdk",
+          "^0.3.273 (導入 0.3.273)"
+         ],
+         [
+          "API SDK",
+          "@anthropic-ai/sdk",
+          "^0.126.0"
+         ],
+         [
+          "MCP",
+          "@modelcontextprotocol/sdk",
+          "^1.29.0"
+         ],
+         [
+          "Excel",
+          "exceljs",
+          "^4.4.0"
+         ],
+         [
+          "スキーマ",
+          "zod",
+          "^4.6.5"
+         ],
+         [
+          "文字コード (データ生成)",
+          "iconv-lite",
+          "^0.7.3"
+         ],
+         [
+          "テスト",
+          "vitest",
+          "^5.0.1"
+         ],
+         [
+          "型",
+          "@types/node",
+          "^22.20.3"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "フォルダー構成",
+     "blocks": [
+      {
+       "code": "ai-agent-lab/\n  src/config.ts               作業フォルダー・モデル・ターン上限\n  src/step1-minimal.ts … step4-subagents.ts、cli.ts\n  src/lib/ workspace.ts table.ts render.ts audit.ts stream-view.ts\n  src/tools/office-tools.ts   自作ツール 5 本\n  src/guardrails/ hooks.ts approval.ts\n  scripts/ make-sample-data.ts doctor.ts\n  tests/ guardrails / integration / table / workspace (.test.ts)\n  workspace/                  作業フォルダー (受信データ・未整理・reports・.audit)\n  docs/ 01_調査編と構築手順書.html  02_ソースコード解説書.html"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "機能",
+         "実装"
+        ],
+        "widths": [
+         "16mm",
+         "60mm",
+         ""
+        ],
+        "rows": [
+         [
+          "F-01",
+          "最小エージェント (組み込みツールで調査)",
+          "step1-minimal.ts"
+         ],
+         [
+          "F-02",
+          "自作ツールによる集計",
+          "step2-tools.ts"
+         ],
+         [
+          "F-03",
+          "フック + 承認ゲート付きレポート作成",
+          "step3-guardrails.ts"
+         ],
+         [
+          "F-04",
+          "サブエージェントによる月次比較",
+          "step4-subagents.ts"
+         ],
+         [
+          "F-05",
+          "任意指示の CLI",
+          "cli.ts"
+         ],
+         [
+          "F-06",
+          "ツール list_files",
+          "office-tools.ts"
+         ],
+         [
+          "F-07",
+          "ツール read_table",
+          "office-tools.ts / table.ts"
+         ],
+         [
+          "F-08",
+          "ツール aggregate_table",
+          "office-tools.ts / table.ts / render.ts"
+         ],
+         [
+          "F-09",
+          "ツール write_report",
+          "office-tools.ts / render.ts"
+         ],
+         [
+          "F-10",
+          "ツール move_file",
+          "office-tools.ts"
+         ],
+         [
+          "F-11",
+          "ワークスペース境界の強制",
+          "workspace.ts / hooks.ts"
+         ],
+         [
+          "F-12",
+          "監査ログ",
+          "audit.ts / hooks.ts / approval.ts"
+         ],
+         [
+          "F-13",
+          "承認ゲート",
+          "approval.ts"
+         ],
+         [
+          "F-14",
+          "実行過程の表示",
+          "stream-view.ts"
+         ],
+         [
+          "F-15",
+          "環境診断",
+          "scripts/doctor.ts"
+         ],
+         [
+          "F-16",
+          "サンプルデータ生成",
+          "scripts/make-sample-data.ts"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "段階ごとの query() オプション",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "step1",
+         "step2",
+         "step3",
+         "step4 / cli"
+        ],
+        "widths": [
+         "28mm",
+         "",
+         "",
+         "",
+         ""
+        ],
+        "rows": [
+         [
+          "tools",
+          "(既定)",
+          "[] (組み込み無し)",
+          "[]",
+          "[\"Agent\"]"
+         ],
+         [
+          "mcpServers",
+          "-",
+          "office",
+          "office",
+          "office"
+         ],
+         [
+          "allowedTools",
+          "Read, Glob, Grep",
+          "自作 5 本",
+          "読み取り 3 本",
+          "Agent + 読み取り 3 本"
+         ],
+         [
+          "disallowedTools",
+          "Write, Edit, NotebookEdit, Bash, WebSearch, WebFetch",
+          "-",
+          "-",
+          "-"
+         ],
+         [
+          "permissionMode",
+          "dontAsk",
+          "dontAsk",
+          "default",
+          "default"
+         ],
+         [
+          "hooks / canUseTool",
+          "-",
+          "-",
+          "あり / あり",
+          "あり (+Subagent 開始・終了) / あり"
+         ],
+         [
+          "agents",
+          "-",
+          "-",
+          "-",
+          "data-analyst (haiku-4-5、読み取り 3 本)"
+         ],
+         [
+          "env",
+          "-",
+          "-",
+          "-",
+          "...process.env + CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"
+         ],
+         [
+          "共通",
+          "model=MODEL_MAIN、cwd=作業フォルダー、systemPrompt=preset claude_code + append、maxTurns=40、settingSources=[]",
+          "",
+          "",
+          ""
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "自作ツールの仕様",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ツール",
+         "引数 (省略可は ?)",
+         "処理と出力",
+         "注釈"
+        ],
+        "widths": [
+         "28mm",
+         "48mm",
+         "",
+         "28mm"
+        ],
+        "rows": [
+         [
+          "list_files",
+          "dir?, extensions?[], recursive? (既定 true), limit? (1〜500、既定 200)",
+          "フォルダー・ファイルを名前順に列挙 (深さ 8 まで、. 始まりは除外)。[DIR]/[FILE] 行とサイズ・更新日時",
+          "readOnly"
+         ],
+         [
+          "read_table",
+          "file, limit? (1〜100、既定 10), sheet?",
+          "列名・文字コード・先頭行を返す",
+          "readOnly"
+         ],
+         [
+          "aggregate_table",
+          "file, group_by?[], sum?[], avg?[], filters?[{column, op, value}], sheet?",
+          "全行 (最大 100,000) を読んで集計。対象行数・グループ数・Markdown 表・structuredContent (grandTotals・groups)",
+          "readOnly"
+         ],
+         [
+          "write_report",
+          "file (拡張子なし), title, body_markdown",
+          ".md と .html を書き出す (親フォルダーは自動作成)",
+          "書き込み・冪等"
+         ],
+         [
+          "move_file",
+          "from, to",
+          "移動・改名。移動先が既存なら失敗。削除不可",
+          "破壊的"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "失敗は例外ではなく isError=true と「対処:」付きの文で返し、Claude が次の手を打てるようにする。省略可能な引数は zod の .optional() とし、既定値はハンドラで埋める (.default() は必須扱いになり 1 往復無駄になるため)。filters の op は eq / ne / contains / gt / gte / lt / lte。"
+      }
+     ]
+    },
+    {
+     "title": "例外・エラー処理",
+     "blocks": [
+      {
+       "ul": [
+        "ワークスペース違反は WorkspaceViolationError → isError と相対パスで指定し直す旨の対処。",
+        "列が存在しないときは存在する列を添えて失敗し、read_table で確認するよう促す。",
+        "監査ログの書き込み失敗は stderr に出すが、エージェントは止めない。",
+        "承認ゲートで入力が得られないときは拒否して理由を監査ログに残す (fail closed)。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面 (コンソール出力) 一覧",
+     "blocks": [
+      {
+       "p": "GUI は無い。コマンドごとのコンソール出力が画面に当たる (機能説明書の画面一覧と画像を参照)。"
+      },
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "コマンド / ファイル",
+         "役割"
+        ],
+        "widths": [
+         "16mm",
+         "70mm",
+         ""
+        ],
+        "rows": [
+         [
+          "C-01",
+          "setup:data / scripts/make-sample-data.ts",
+          "データ生成結果と正解値"
+         ],
+         [
+          "C-02",
+          "doctor / scripts/doctor.ts",
+          "環境診断"
+         ],
+         [
+          "C-03",
+          "test / vitest",
+          "テスト結果"
+         ],
+         [
+          "C-04",
+          "step1〜4・agent / lib/stream-view.ts",
+          "実行過程と最終回答・要約"
+         ],
+         [
+          "C-05",
+          "承認の問い合わせ / guardrails/approval.ts",
+          "書き込みの y/n"
+         ],
+         [
+          "C-06",
+          "agent --help / cli.ts",
+          "使い方"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "入力の検証規則"
+      },
+      {
+       "ul": [
+        "CLI 引数: -- で始まるものをフラグ、それ以外を連結して指示とする。指示が空ならヘルプを出して終了コード 1。",
+        "承認の入力: y / yes (大小無視、前後空白除去) のみ許可、それ以外は拒否。",
+        "ツール引数: zod スキーマで型・範囲を検証 (limit の範囲、op の列挙など)。パスは workspace.ts で検証する。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "データベース",
+     "blocks": [
+      {
+       "p": "データベースは使用しない。入出力はすべて作業フォルダー内のファイルである。"
+      }
+     ]
+    },
+    {
+     "title": "請求明細 CSV",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列",
+         "型",
+         "説明"
+        ],
+        "widths": [
+         "30mm",
+         "20mm",
+         ""
+        ],
+        "rows": [
+         [
+          "請求番号",
+          "文字",
+          "請求の番号"
+         ],
+         [
+          "請求日",
+          "日付文字列",
+          "yyyy-mm-dd"
+         ],
+         [
+          "部門",
+          "文字",
+          "管理部 / 営業1部 / 営業2部 / 技術部 / 工事部"
+         ],
+         [
+          "取引先",
+          "文字",
+          "6 社"
+         ],
+         [
+          "件名",
+          "文字",
+          "空調機定期点検 など 6 種"
+         ],
+         [
+          "請求金額 / 消費税 / 合計金額",
+          "数値",
+          "8 月分は 3 桁区切りカンマ付き"
+         ],
+         [
+          "入金予定日",
+          "日付文字列",
+          "yyyy-mm-dd"
+         ],
+         [
+          "入金状況",
+          "文字",
+          "入金済 / 未入金 / 一部入金"
+         ],
+         [
+          "備考",
+          "文字",
+          "カンマ・改行を含むことがある"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "7 月分は UTF-8 (BOM 付き)、8 月分は Shift_JIS。いずれも CRLF。"
+      }
+     ]
+    },
+    {
+     "title": "取引先マスタ CSV・入金実績 Excel",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "列"
+        ],
+        "widths": [
+         "45mm",
+         ""
+        ],
+        "rows": [
+         [
+          "取引先マスタ.csv",
+          "取引先コード (C001〜), 取引先名, 与信限度額, 担当部門, 支払サイト (翌月末 / 翌々月末 / 60日)"
+         ],
+         [
+          "入金実績_2026-08.xlsx (シート 入金実績)",
+          "入金日, 請求番号, 取引先, 入金額, 手数料 (0 または 880), 差引入金額 (数式 D-E。読み込み時は計算結果)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "監査ログ (agent-audit.jsonl)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "型",
+         "説明"
+        ],
+        "widths": [
+         "28mm",
+         "18mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ts",
+          "文字",
+          "ISO 8601 (UTC)"
+         ],
+         [
+          "sessionId",
+          "文字?",
+          "SDK のセッション ID"
+         ],
+         [
+          "kind",
+          "文字",
+          "session.start / session.end / tool.call / tool.result / hook.deny / permission / subagent.start / subagent.stop"
+         ],
+         [
+          "tool",
+          "文字?",
+          "ツール名 (mcp__office__… など)"
+         ],
+         [
+          "decision",
+          "文字?",
+          "deny / auto-allow / auto-deny / user-allow / user-deny / no-tty-deny / input-error-deny"
+         ],
+         [
+          "detail",
+          "任意",
+          "引数・結果・理由など (文字列 500 文字、入れ子 200 文字、配列 20 件で切り詰め)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "レポート",
+     "blocks": [
+      {
+       "p": "reports/<名前>.md (先頭に # タイトル) と reports/<名前>.html。HTML は自前の Markdown 変換 (見出し・箇条書き・表・強調・コード・リンク)、HTML エスケープ (構文文字のみ)、外部リンクは target=_blank rel=noopener、生成日時 (Asia/Tokyo) を末尾に付ける。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "Claude Agent SDK / Claude",
+     "blocks": [
+      {
+       "ul": [
+        "query({prompt, options}) が AsyncIterable の SDKMessage (system/init・assistant・user・result など) を返す。result の total_cost_usd を概算コストとして表示する。",
+        "認証は SDK (claude CLI) に任せる: CLI のログイン認証または ANTHROPIC_API_KEY。",
+        "自作ツールは createSdkMcpServer (name=office、version 1.0.0) で同一プロセス内の MCP サーバーとして提供する。ツール名は mcp__office__<名前>。",
+        "想定内の警告 CLAUDE_SDK_CAN_USE_TOOL_SHADOWED だけを抑止する (suppressExpectedSdkWarnings)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "npm スクリプト (コマンドライン)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "スクリプト",
+         "実体",
+         "引数"
+        ],
+        "widths": [
+         "30mm",
+         "55mm",
+         ""
+        ],
+        "rows": [
+         [
+          "setup:data",
+          "tsx scripts/make-sample-data.ts",
+          "-"
+         ],
+         [
+          "step1 / step2",
+          "tsx src/step1-minimal.ts / step2-tools.ts",
+          "-"
+         ],
+         [
+          "step3",
+          "tsx src/step3-guardrails.ts",
+          "--auto-deny / --auto-allow"
+         ],
+         [
+          "step4",
+          "tsx src/step4-subagents.ts",
+          "--auto-allow"
+         ],
+         [
+          "agent",
+          "tsx src/cli.ts",
+          "--verbose|-v, --auto-allow, --auto-deny, --help|-h, 指示"
+         ],
+         [
+          "test / test:watch",
+          "vitest run / vitest",
+          "-"
+         ],
+         [
+          "typecheck",
+          "tsc --noEmit",
+          "-"
+         ],
+         [
+          "doctor",
+          "tsx scripts/doctor.ts",
+          "-"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "外部コマンド",
+     "blocks": [
+      {
+       "p": "doctor が claude --version と claude -p \"OK とだけ返して\" --model claude-haiku-4-5 を実行する (shell 経由、時間切れ 30 秒 / 120 秒)。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "ワークスペース境界の判定",
+     "blocks": [
+      {
+       "ul": [
+        "文字列でない・NUL を含む・UNC (\\\\ または // 始まり)・絶対パス (ドライブ指定を含む) は拒否する。",
+        "path.resolve 後に path.relative でルートの外 (.. 始まり・絶対) なら拒否する (前方一致は兄弟フォルダーを通すため使わない)。",
+        "既存のパスは realpath でシンボリックリンク経由の脱出も拒否する。",
+        "フック (PreToolUse) は引数 file / from / to / dir / path / file_path を検査し、外なら permissionDecision=deny を返す (ツール側でも同じ検査をする多層防御)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "権限の評価順",
+     "blocks": [
+      {
+       "p": "フック → deny ルール → ask ルール → permissionMode → allow ルール → canUseTool。allowedTools で自動承認したツールは canUseTool に届かないが、フックは必ず通る。フックは判断しないとき {} を返す。"
+      }
+     ]
+    },
+    {
+     "title": "表データの読み込み",
+     "blocks": [
+      {
+       "ul": [
+        "文字コード: BOM (EF BB BF) → 厳密 UTF-8 デコード → 失敗したら Shift_JIS。",
+        "CSV: RFC 4180 準拠の自前パーサー (クォート内のカンマ・改行、\"\" のエスケープ、CRLF)。",
+        "数値: カンマ・空白・¥・￥・円を除き、全角数字を半角にして ^[+-]?\\d+(\\.\\d+)?$ なら数値、それ以外は文字列。空は null。",
+        "Excel: exceljs で読み、数式セルは計算結果を使う。対応拡張子は .csv .tsv .txt .xlsx .xlsm。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "集計",
+     "blocks": [
+      {
+       "ul": [
+        "列名を検証し、filters をすべて満たす行を group_by の値でまとめる (空なら全体で 1 グループ)。",
+        "合計は sumExact: 最大小数桁数 n で 10^n 倍して整数で足し、最後に戻す (0.1+0.2 問題を避ける)。平均は sumExact ÷ 件数。",
+        "並び順は最初の合計列の降順 → キーの昇順で決定論的。総計 grandTotals を付ける。",
+        "Markdown 表は「グループ列 | 件数 | 列(合計) | 列(平均)」と太字の合計行。数値は ja-JP の 3 桁区切り。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "承認ゲート",
+     "blocks": [
+      {
+       "p": "auto 指定時はその通りに許可/拒否して監査。対話時は標準入力が端末でなければ拒否 (no-tty-deny)。端末なら枠付きで内容を示して y/n を尋ね、結果を監査する。拒否メッセージには「再試行しないでください」を含め、Claude が同じ操作を繰り返さないようにする。"
+      }
+     ]
+    },
+    {
+     "title": "サンプルデータの乱数",
+     "blocks": [
+      {
+       "p": "xorshift32 (seed 20260917)。7 月 60 件、8 月 72 件、入金実績は 8 月の入金済から最大 40 件。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "非機能要件",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "観点",
+         "内容"
+        ],
+        "widths": [
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "性能",
+          "README・記録の実測: Zod の .default() を .optional() に変えて、ツール呼び出し 10 回→5 回、31.4 秒→21.5 秒、$0.3088→$0.2573 (step2)"
+         ],
+         [
+          "セキュリティ",
+          "作業フォルダーへの閉じ込め (ツール + フックの二重検査)、書き込みの人による承認、不要なツールを視界から消す、settingSources=[] で外部設定を読まない、maxTurns=40 で暴走を止める"
+         ],
+         [
+          "秘密情報",
+          "API キーは環境変数のみ。コード・ファイルに保存しない"
+         ],
+         [
+          "監査",
+          "全ツール呼び出し・結果・権限判断を JSONL に残す (UTC、長い値は切り詰め)"
+         ],
+         [
+          "正確性",
+          "計算をツール側に置き、結果を決定論的にしてテストで担保する"
+         ],
+         [
+          "利用条件",
+          "CLI のログイン認証は自分のマシンでの開発・学習用。配布・運用時は API キーへ切り替える (README)"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "設定項目",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "名前",
+         "既定",
+         "説明"
+        ],
+        "widths": [
+         "45mm",
+         "45mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ANTHROPIC_API_KEY",
+          "(未設定)",
+          "API キー認証 (値は記載しない)"
+         ],
+         [
+          "AGENT_WORKSPACE",
+          "<プロジェクト>/workspace",
+          "作業フォルダー"
+         ],
+         [
+          "AGENT_MODEL",
+          "claude-sonnet-5",
+          "親エージェント"
+         ],
+         [
+          "AGENT_MODEL_CHEAP",
+          "claude-haiku-4-5",
+          "サブエージェント"
+         ],
+         [
+          "AGENT_MAX_TURNS",
+          "40",
+          "ターン上限"
+         ],
+         [
+          "監査ログの場所",
+          "<作業フォルダー>/.audit/agent-audit.jsonl",
+          "config.ts で固定 (テストでは setAuditLogPath で差し替え)"
+         ],
+         [
+          "tsconfig.json",
+          "ES2023 / NodeNext / strict / noUncheckedIndexedAccess / noEmit",
+          "型検査の設定"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "手順",
+     "blocks": [
+      {
+       "code": "npm install\nnpm run setup:data\nnpm run doctor\nnpm test\nnpm run step1   (… step4)\nnpm run agent -- \"指示\""
+      },
+      {
+       "ul": [
+        "ビルド (トランスパイルの成果物) は無く、tsx で TypeScript を直接実行する。インストーラーは無い。",
+        "成果物は作業フォルダーの reports と .audit。バックアップが要るのはこの 2 つ。",
+        "認証 NG のときは別ターミナルで claude → /login → /exit。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの構成",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "件数",
+         "内容"
+        ],
+        "widths": [
+         "40mm",
+         "14mm",
+         ""
+        ],
+        "rows": [
+         [
+          "tests/guardrails.test.ts",
+          "18",
+          "PreToolUse のパス脱出遮断 (パラメーター化)、拒否・正常の監査記録、PostToolUse の切り詰め、承認ゲートの auto 動作と監査"
+         ],
+         [
+          "tests/workspace.test.ts",
+          "14",
+          "resolveInWorkspace (脱出・UNC・NUL・兄弟フォルダー)、toWorkspaceRelative、isInsideWorkspace"
+         ],
+         [
+          "tests/table.test.ts",
+          "33",
+          "parseCsv、parseNumberLoose (パラメーター化)、decodeTextAuto、sumExact、aggregate"
+         ],
+         [
+          "tests/integration.test.ts",
+          "11",
+          "サンプルデータの読み込み (Shift_JIS・BOM・カンマ金額・備考・未入金合計・数式セル・拡張子)、レポート生成"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "合計 76 件 (LLM 不要)。2026-10-25 に npx vitest run を実行し、4 ファイル 76 件すべて合格した。tsc --noEmit も型エラー 0 件。ファイル別件数は vitest の出力から数えた。Claude を呼ぶ結合動作 (step1〜4) は自動テストに含まれない。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約",
+     "blocks": [
+      {
+       "ul": [
+        "Claude を呼ぶ処理は認証が必要で、2026-10-25 時点のこの PC では CLI の OAuth が期限切れのため実行できなかった (step1〜4 の動作は 2026-09-17 の記録による)。",
+        "サブエージェントは既定でバックグラウンド実行され、SDK 経由だと承認が通らない。CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 が必要 (step4・cli で設定済み)。",
+        "TypeScript SDK の env は環境変数を置換するため、...process.env の展開が必須。",
+        "集計の定義 (未入金 = 「未入金」のみか「入金済以外」か) の曖昧さで答えが変わる (3 件 / 7,095,000 円と 11 件 / 35,772,000 円)。指示側の明確化が必要。",
+        "削除ツールは無い。作業フォルダー外は扱えない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "ファイルごとの役割",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "55mm",
+         "14mm",
+         ""
+        ],
+        "rows": [
+         [
+          "src/config.ts",
+          "44",
+          "作業フォルダー・監査ログ・モデル・ターン上限"
+         ],
+         [
+          "src/step1-minimal.ts",
+          "78",
+          "段階 1"
+         ],
+         [
+          "src/step2-tools.ts",
+          "84",
+          "段階 2"
+         ],
+         [
+          "src/step3-guardrails.ts",
+          "113",
+          "段階 3"
+         ],
+         [
+          "src/step4-subagents.ts",
+          "176",
+          "段階 4"
+         ],
+         [
+          "src/cli.ts",
+          "147",
+          "完成版 CLI"
+         ],
+         [
+          "src/tools/office-tools.ts",
+          "463",
+          "自作ツール 5 本と MCP サーバー"
+         ],
+         [
+          "src/guardrails/hooks.ts",
+          "123",
+          "フック"
+         ],
+         [
+          "src/guardrails/approval.ts",
+          "157",
+          "承認ゲート"
+         ],
+         [
+          "src/lib/workspace.ts",
+          "110",
+          "境界検査"
+         ],
+         [
+          "src/lib/table.ts",
+          "448",
+          "CSV/Excel 読込と集計"
+         ],
+         [
+          "src/lib/render.ts",
+          "185",
+          "Markdown 表・HTML 生成"
+         ],
+         [
+          "src/lib/audit.ts",
+          "72",
+          "監査ログ"
+         ],
+         [
+          "src/lib/stream-view.ts",
+          "170",
+          "実行過程の表示"
+         ],
+         [
+          "scripts/doctor.ts",
+          "146",
+          "環境診断"
+         ],
+         [
+          "scripts/make-sample-data.ts",
+          "204",
+          "サンプルデータ生成"
+         ],
+         [
+          "tests/*.test.ts",
+          "556",
+          "テスト 4 ファイル"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

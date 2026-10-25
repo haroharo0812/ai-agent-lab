@@ -1,0 +1,16 @@
+PS> npm run setup:data
+
+> ai-agent-lab@1.0.0 setup:data
+> tsx scripts/make-sample-data.ts
+
+サンプルデータを生成しました:
+  C:\Users\HideoA\AppData\Local\Temp\claude\C--Users-HideoA-Desktop-Calude--claude-worktrees-create-documentation-specs-69ef8e\9eae0c52-1f28-4888-8f77-3e0b5abc88b3\scratchpad\llm3docs\agent\ws\受信データ
+    請求明細_2026-07.csv  60件 (UTF-8 BOM)
+    請求明細_2026-08.csv  72件 (Shift_JIS, 金額カンマ区切り)
+    取引先マスタ.csv      6件
+    入金実績_2026-08.xlsx 40件 (数式セルあり)
+  C:\Users\HideoA\AppData\Local\Temp\claude\C--Users-HideoA-Desktop-Calude--claude-worktrees-create-documentation-specs-69ef8e\9eae0c52-1f28-4888-8f77-3e0b5abc88b3\scratchpad\llm3docs\agent\ws\未整理
+
+--- 正解値(エージェントの答え合わせ用) ---
+  2026-08 請求合計   : 228,250,000 円 (72件)
+  2026-08 未入金合計 : 35,772,000 円 (11件)

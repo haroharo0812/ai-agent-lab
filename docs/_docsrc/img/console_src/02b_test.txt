@@ -1,0 +1,56 @@
+PS> npx vitest run --reporter=verbose   (続き)
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: //server/share/x.csv (スラッシュ形式の UNC) 0ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > NUL 文字を含むパスを拒否する 0ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 兄弟ディレクトリへの前方一致では通さない 0ms
+ ✓ tests/workspace.test.ts > toWorkspaceRelative > Windows の \ を / に正規化して返す 0ms
+ ✓ tests/workspace.test.ts > isInsideWorkspace > 例外を投げずに真偽で返す 0ms
+ ✓ tests/table.test.ts > parseCsv > 単純な行を分解する 4ms
+ ✓ tests/table.test.ts > parseCsv > CRLF を行末として扱う 1ms
+ ✓ tests/table.test.ts > parseCsv > クォート内のカンマを分割しない 0ms
+ ✓ tests/table.test.ts > parseCsv > クォート内の改行を1セルとして保持する 0ms
+ ✓ tests/table.test.ts > parseCsv > "" を1個の " として展開する 1ms
+ ✓ tests/table.test.ts > parseNumberLoose > 1234 -> 1234 1ms
+ ✓ tests/table.test.ts > parseNumberLoose > 1,234 -> 1234 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > ¥1,234,567 -> 1234567 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 1234円 -> 1234 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > -500 -> -500 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 12.5 -> 12.5 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > １２３４ -> 1234 0ms
+ ✓ tests/table.test.ts > parseNumberLoose >   42   -> 42 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 数値でない  は null 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 数値でない 未定 は null 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 数値でない N/A は null 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 数値でない 12-34 は null 0ms
+ ✓ tests/table.test.ts > parseNumberLoose > 数値でない 1.2.3 は null 0ms
+ ✓ tests/table.test.ts > decodeTextAuto > UTF-8 BOM を取り除いて判定する 1ms
+ ✓ tests/table.test.ts > decodeTextAuto > BOM なし UTF-8 をそのまま読む 0ms
+ ✓ tests/table.test.ts > decodeTextAuto > Shift_JIS を自動判別して読む 40ms
+ ✓ tests/table.test.ts > sumExact > 浮動小数点の誤差を出さない 1ms
+ ✓ tests/table.test.ts > sumExact > 消費税のような小数を大量に足しても誤差が出ない 1ms
+ ✓ tests/table.test.ts > sumExact > 整数はそのまま足す 0ms
+ ✓ tests/table.test.ts > sumExact > 空配列は 0 0ms
+ ✓ tests/table.test.ts > aggregate > グループ別に件数と合計を出す 4ms
+ ✓ tests/table.test.ts > aggregate > フィルタで絞り込める 1ms
+ ✓ tests/table.test.ts > aggregate > 大小比較のフィルタはカンマ付き文字列も数値として扱う 0ms
+ ✓ tests/table.test.ts > aggregate > groupBy が空なら全体で1グループになる 1ms
+ ✓ tests/table.test.ts > aggregate > 複数列でグループ化できる 1ms
+ ✓ tests/table.test.ts > aggregate > 平均を出せる 22ms
+ ✓ tests/table.test.ts > aggregate > 存在しない列を指定したら、どの列があるかを添えて失敗する 2ms
+ ✓ tests/table.test.ts > aggregate > 同じ入力なら常に同じ順序で返る(決定論的) 12ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > Shift_JIS の CSV を文字化けせずに読む 12ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > UTF-8 BOM 付き CSV の BOM が列名に混入しない 4ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > 3桁区切りカンマ付きの金額を数値として集計できる 5ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > 備考欄のカンマ・改行で列がずれない 3ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > 未入金の合計が正解と一致する 4ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > Excel の数式セルは計算結果として読める 162ms
+ ✓ tests/integration.test.ts > サンプルデータの読み込み > 対応していない拡張子は理由付きで失敗する 5ms
+ ✓ tests/integration.test.ts > レポート生成 > HTML エスケープは構文文字だけを置換し、日本語はそのまま残す 1ms
+ ✓ tests/integration.test.ts > レポート生成 > Markdown の表を HTML の table に変換する 2ms
+ ✓ tests/integration.test.ts > レポート生成 > 外部リンクは必ず別タブで開く 1ms
+ ✓ tests/integration.test.ts > レポート生成 > 完成した HTML は単体で開ける形になっている 47ms
+
+ Test Files  4 passed (4)
+      Tests  76 passed (76)
+   Start at  15:22:10
+   Duration  2.25s (import 64%, transform 19%, tests 16%, worker 1%)
+

@@ -1,0 +1,55 @@
+PS> npx vitest run --reporter=verbose
+
+ RUN  v5.0.1 C:/Users/HideoA/Desktop/Calude/ai-agent-lab
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__read_table の { file: '../../secret.txt' } を拒否する
+[31m  [フック] 拒否: mcp__office__read_table — 引数 file="../../secret.txt" が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__read_table の { file: 'C:\Windows\win.ini' } を拒否する
+[31m  [フック] 拒否: mcp__office__read_table — 引数 file="C:\Windows\win.ini" が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__read_table の { file: '/etc/passwd' } を拒否する
+[31m  [フック] 拒否: mcp__office__read_table — 引数 file="/etc/passwd" が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__move_file の { from: 'a.csv', to: '../../外へ.csv' } を拒否する
+[31m  [フック] 拒否: mcp__office__move_file — 引数 to="../../外へ.csv" が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__move_file の { from: '\\server\share\x.csv', …(1) } を拒否する
+[31m  [フック] 拒否: mcp__office__move_file — 引数 from="\\server\share\x.csv" が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__list_files の { dir: '../..' } を拒否する
+[31m  [フック] 拒否: mcp__office__list_files — 引数 dir="../.." が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__write_report の { file: '../../../report' } を拒否する
+[31m  [フック] 拒否: mcp__office__write_report — 引数 file="../../../report" が作業フォルダの外を指しています[0m
+
+stdout | tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 拒否は監査ログに理由付きで残る
+[31m  [フック] 拒否: mcp__office__read_table — 引数 file="../../secret.txt" が作業フォルダの外を指しています[0m
+
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__read_table の { file: '../../secret.txt' } を拒否する 13ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__read_table の { file: 'C:\Windows\win.ini' } を拒否する 3ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__read_table の { file: '/etc/passwd' } を拒否する 3ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__move_file の { from: 'a.csv', to: '../../外へ.csv' } を拒否する 5ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__move_file の { from: '\\server\share\x.csv', …(1) } を拒否する 3ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__list_files の { dir: '../..' } を拒否する 3ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > mcp__office__write_report の { file: '../../../report' } を拒否する 3ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 正当な mcp__office__read_table は素通しする 4ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 正当な mcp__office__list_files は素通しする 18ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 正当な mcp__office__move_file は素通しする 3ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 正当な mcp__office__aggregate_table は素通しする 5ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 拒否は監査ログに理由付きで残る 31ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > 正常な呼び出しも監査ログに残る(漏れがあっては監査にならない) 16ms
+ ✓ tests/guardrails.test.ts > PreToolUse フック: パス脱出の遮断 > PreToolUse 以外のイベントでは何もしない 2ms
+ ✓ tests/guardrails.test.ts > PostToolUse フック > 実行結果を監査ログに残し、長い出力は切り詰める 61ms
+ ✓ tests/guardrails.test.ts > 承認ゲート (canUseTool) > auto:'deny' は必ず拒否し、再試行しないよう Claude に伝える 5ms
+ ✓ tests/guardrails.test.ts > 承認ゲート (canUseTool) > auto:'allow' は引数をそのまま通す 56ms
+ ✓ tests/guardrails.test.ts > 承認ゲート (canUseTool) > 承認の判断はすべて監査ログに残る 45ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 相対パスはルート配下の絶対パスに解決される 4ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 空文字と '.' はルート自身を指す 1ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 途中に .. があってもルート内に収まるなら許可される 1ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: ../outside.txt (親ディレクトリへの脱出) 1ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: ../../Windows/System32/drivers/etc/hosts (多段の脱出) 0ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: 受信データ/../../secret.txt (途中まで正当に見える脱出) 0ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: /etc/passwd (POSIX 絶対パス) 0ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: C:\Windows\win.ini (Windows 絶対パス) 0ms
+ ✓ tests/workspace.test.ts > resolveInWorkspace > 拒否する: \\server\share\x.csv (UNC パス) 0ms

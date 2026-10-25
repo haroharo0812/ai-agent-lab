@@ -1,0 +1,21 @@
+PS> npx tsx src/cli.ts --help    (npm run agent -- --help と同じ処理)
+
+業務自動化エージェント (Claude Agent SDK)
+
+使い方:
+  npm run agent -- [オプション] "<指示>"
+
+オプション:
+  --verbose, -v   ツールの戻り値まで表示する
+  --auto-allow    書き込みを自動承認する(無人実行。内容を確認できないので注意)
+  --auto-deny     書き込みを自動拒否する(調査だけさせたいとき)
+  --help, -h      このヘルプ
+
+例:
+  npm run agent -- "2026年8月の未入金を部門別に集計してレポートにして"
+  npm run agent -- -v "受信データにどんなファイルがあるか教えて"
+  npm run agent -- --auto-deny "7月と8月の請求合計を比較して"
+
+作業フォルダ: C:\Users\HideoA\AppData\Local\Temp\claude\C--Users-HideoA-Desktop-Calude--claude-worktrees-create-documentation-specs-69ef8e\9eae0c52-1f28-4888-8f77-3e0b5abc88b3\scratchpad\llm3docs\agent\ws
+監査ログ    : C:\Users\HideoA\AppData\Local\Temp\claude\C--Users-HideoA-Desktop-Calude--claude-worktrees-create-documentation-specs-69ef8e\9eae0c52-1f28-4888-8f77-3e0b5abc88b3\scratchpad\llm3docs\agent\ws\.audit\agent-audit.jsonl
+

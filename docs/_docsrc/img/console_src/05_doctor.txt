@@ -1,0 +1,18 @@
+PS> npm run doctor
+
+> ai-agent-lab@1.0.0 doctor
+> tsx scripts/doctor.ts
+
+=== ai-agent-lab 環境診断 ===
+OS      : Windows_NT 10.0.26300
+モデル  : claude-sonnet-5
+
+[ OK ] Node.js              v24.18.0
+[ OK ] Claude Agent SDK     v0.3.273
+[ OK ] claude CLI           2.1.282 (Claude Code)
+[ NG ] 認証                   認証確認に失敗: Command failed: claude -p OK とだけ返して --model claude-haiku-4-5 | Failed to authenticate: OAuth session expired and could not be refreshed
+
+[ OK ] 作業フォルダ               C:\Users\HideoA\AppData\Local\Temp\claude\C--Users-HideoA-Desktop-Calude--claude-worktrees-create-documentation-specs-69ef8e\9eae0c52-1f28-4888-8f77-3e0b5abc88b3\scratchpad\llm3docs\agent\ws (受信データ 4件)
+[ OK ] Shift_JIS デコード       TextDecoder('shift_jis') が利用可能
+
+1件の問題があります。上の [ NG ] の指示に従って解消してください。
